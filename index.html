@@ -1,266 +1,1243 @@
-<!-- 
-    Comment by Ben: So far, so good; formatted well; would recommend comments to document each
-    section of the code; can do during own time.
--->
-
 <!DOCTYPE html>
 <html lang="en">
- <head>
-  <meta charset="utf-8"/>
-  <meta content="width=device-width,initial-scale=1" name="viewport"/>
-  <title>
-   StudySync | Executive Workspace
-  </title>
-  <link href="style.css" rel="stylesheet"/>
- </head>
- <body>
-  <div class="shell">
-   <header class="topbar">
-    <div class="brand">
-     <span class="brand-icon">
-      ∞
-     </span>
-     <strong>
-      StudySync
-     </strong>
-    </div>
-    <nav>
-     <button class="nav active" data-view="Dashboard">
-      ▥ Dashboard
-     </button>
-     <button class="nav" data-view="Timeline">
-      ◷ Timeline
-     </button>
-     <button class="nav" data-view="Brain Dump">
-      ▤ Brain Dump
-     </button>
-     <button class="nav" data-view="Agent">
-      ♙ Agent
-     </button>
-    </nav>
-    <div class="top-actions">
-     <button class="focus-toggle" id="focusMode">
-      ● Focus Mode
-     </button>
-     <button class="icon-btn" id="themeToggle" title="Toggle dark mode">
-      ☾
-     </button>
-     <span class="avatar">
-      SS
-     </span>
-    </div>
-   </header>
-   <main>
-    <div class="heading">
-     <div>
-      <h1>
-       Executive Workspace
-      </h1>
-      <p>
-       Less planning. More progress. Your adaptive academic command center.
-      </p>
-     </div>
-     <div class="heading-actions">
-      <span class="semester">
-       Semester Workspace
-      </span>
-      <button class="outline" id="settingsBtn">
-       ⚙ Settings
-      </button>
-     </div>
-    </div>
-    <div class="dashboard">
-     <section class="panel focus-panel" id="focusPanel">
-      <div class="panel-head">
-       <h2>
-        ◯  Focus Zone
-       </h2>
-       <span class="soft-badge" id="taskCount">
-        0 tasks remaining
-       </span>
-      </div>
-      <div class="focus-body">
-       <div class="timer" id="timerRing">
-        <div class="timer-inner">
-         <strong id="timerText">
-          25:00
-         </strong>
-         <span id="timerMode">
-          DEEP WORK
-         </span>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>StudySync | Executive Workspace</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+<!-- =======================================
+     AUTHENTICATION
+======================================== -->
+
+<section id="auth" class="auth-screen">
+
+    <div class="panel auth-card">
+
+        <div class="brand">
+            <span class="brand-icon">∞</span>
+            <strong>StudySync</strong>
         </div>
-       </div>
-       <span class="eyebrow">
-        CURRENT MICRO-TASK
-       </span>
-       <div class="micro-task" id="currentTask">
-        Add a task to get started
-       </div>
-      </div>
-      <div class="focus-actions">
-       <button class="primary" id="startTimer">
-        ▶ Start
-       </button>
-       <button class="secondary" id="breakTimer">
-        ☕ Short Break
-       </button>
-       <button class="outline" id="completeTask">
-        ✓ Mark task done
-       </button>
-       <button class="icon-btn" id="resetTimer" title="Reset timer">
-        ↻
-       </button>
-      </div>
-     </section>
-     <section class="panel schedule-panel" id="schedulePanel">
-      <div class="panel-head">
-       <div>
-        <h2>
-         ▣  Now &amp; Next
-        </h2>
-        <p>
-         Today's adaptive plan
-        </p>
-       </div>
-       <span class="soft-badge" id="todayLabel">
-       </span>
-      </div>
-      <div class="schedule-list" id="scheduleList">
-      </div>
-      <div class="priority-head">
-       <span>
-        IMMEDIATE PRIORITIES
-       </span>
-       <button class="text-btn" id="addTask">
-        + Add task
-       </button>
-      </div>
-      <div class="priority-list" id="priorityList">
-      </div>
-     </section>
-     <section class="panel dump-panel" id="dumpPanel">
-      <div class="panel-head">
-       <div>
-        <h2>
-         ☼  Brain Dump
-        </h2>
-        <p>
-         Offload thoughts. We'll organize the next step.
-        </p>
-       </div>
-       <button class="secondary small" id="categorizeBtn">
-        ✦ Auto-Categorize
-       </button>
-      </div>
-      <textarea id="brainInput" placeholder="Example: I need to finish my networking assignment by Friday and work from 4–9 PM tomorrow..."></textarea>
-      <div class="bottom-row">
-       <span>
-        ♙ Saved locally on this device
-       </span>
-       <button class="secondary" id="saveNote">
-        ▣ Save to Notes
-       </button>
-      </div>
-      <div class="notes" id="noteList">
-      </div>
-     </section>
-     <section class="panel agent-panel" id="agentPanel">
-      <div class="panel-head">
-       <h2>
-        ♙  Agent Command
-       </h2>
-       <span class="status">
-        ● Demo Copilot
-       </span>
-      </div>
-      <div class="chat" id="chat">
-       <div class="message agent-message">
-        Welcome to StudySync! Tell me what assignment you need to finish, or ask me to reorganize your schedule. This demo uses local planning rules; connect a backend for real AI reasoning.
-       </div>
-      </div>
-      <form class="agent-form" id="agentForm">
-       <input id="agentInput" placeholder="Try: Finish my algorithms project by Friday" required=""/>
-       <button class="primary" type="submit">
-        ➤
-       </button>
-      </form>
-     </section>
+
+        <!-- LOGIN / REGISTRATION -->
+
+        <div id="authCredentials">
+
+            <h1 id="authTitle">Welcome back</h1>
+
+            <p class="auth-subtitle" id="authSubtitle">
+                Sign in to continue to your academic workspace.
+            </p>
+
+            <form id="authForm" class="dialog-content">
+
+                <label id="usernameLabel">
+                    Username or email
+
+                    <input
+                        name="username"
+                        placeholder="Enter your username or email"
+                        autocomplete="username"
+                        required>
+                </label>
+
+                <label id="emailLabel" hidden>
+                    Email
+
+                    <input
+                        name="email"
+                        type="email"
+                        placeholder="Enter your email"
+                        autocomplete="email">
+                </label>
+
+                <label>
+                    Password
+
+                    <span class="password-field">
+
+                        <input
+                            id="authPassword"
+                            name="password"
+                            type="password"
+                            placeholder="Enter your password"
+                            autocomplete="current-password"
+                            required>
+
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            data-password="authPassword"
+                            aria-label="Show password">
+                            Show
+                        </button>
+
+                    </span>
+                </label>
+
+                <small id="passwordHint"
+                       class="muted"
+                       hidden>
+                    Use at least 15 characters.
+                </small>
+
+                <label id="confirmLabel" hidden>
+                    Confirm password
+
+                    <span class="password-field">
+
+                        <input
+                            id="confirmPassword"
+                            name="confirm"
+                            type="password"
+                            placeholder="Confirm your password"
+                            autocomplete="new-password">
+
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            data-password="confirmPassword"
+                            aria-label="Show password">
+                            Show
+                        </button>
+
+                    </span>
+                </label>
+
+                <div class="auth-options" id="loginOptions">
+
+                    <label class="remember-label">
+                        <input type="checkbox"
+                               name="remember">
+                        Remember me
+                    </label>
+
+                    <button type="button"
+                            class="text-btn"
+                            id="forgotPassword">
+                        Forgot password?
+                    </button>
+
+                </div>
+
+                <p id="authError"
+                   class="error"
+                   role="alert"></p>
+
+                <button class="primary auth-submit"
+                        id="authSubmit"
+                        type="submit">
+                    ▶ Log in
+                </button>
+
+            </form>
+
+            <div class="auth-footer">
+                <span id="authSwitchText">
+                    New to StudySync?
+                </span>
+
+                <button class="text-btn"
+                        id="authSwitch">
+                    Create an account
+                </button>
+            </div>
+
+        </div>
+
+        <!-- RESET PASSWORD REQUEST -->
+
+        <div id="resetRequestView" hidden>
+
+            <h1>Reset password</h1>
+
+            <p class="auth-subtitle">
+                Enter your email and we'll send you
+                a password reset link.
+            </p>
+
+            <form id="resetRequestForm"
+                  class="dialog-content">
+
+                <label>
+                    Email
+
+                    <input type="email"
+                           name="email"
+                           placeholder="Enter your email"
+                           autocomplete="email"
+                           required>
+                </label>
+
+                <p class="error"
+                   id="resetRequestError"
+                   role="alert"></p>
+
+                <button class="primary auth-submit">
+                    ▶ Send reset link
+                </button>
+
+            </form>
+
+            <div class="auth-info"
+                 id="resetRequestResult"
+                 role="status"
+                 hidden></div>
+
+            <div class="auth-footer">
+
+                Back to
+
+                <button class="text-btn"
+                        data-back-login>
+                    Log in
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- SET NEW PASSWORD -->
+
+        <div id="newPasswordView" hidden>
+
+            <h1>Create a new password</h1>
+
+            <p class="auth-subtitle">
+                Choose a new password for your account.
+            </p>
+
+            <form id="newPasswordForm"
+                  class="dialog-content">
+
+                <label>
+                    New password
+
+                    <span class="password-field">
+
+                        <input
+                            id="newPassword"
+                            name="password"
+                            type="password"
+                            autocomplete="new-password"
+                            minlength="15"
+                            required>
+
+                        <button type="button"
+                                class="password-toggle"
+                                data-password="newPassword">
+                            Show
+                        </button>
+
+                    </span>
+                </label>
+
+                <label>
+                    Confirm password
+
+                    <input type="password"
+                           name="confirm"
+                           autocomplete="new-password"
+                           minlength="15"
+                           required>
+                </label>
+
+                <p id="newPasswordError"
+                   class="error"
+                   role="alert"></p>
+
+                <button class="primary auth-submit">
+                    ▶ Reset password
+                </button>
+
+            </form>
+
+            <div class="auth-footer">
+                <button class="text-btn"
+                        data-back-login>
+                    Back to Log in
+                </button>
+            </div>
+
+        </div>
+
+        <p id="authStatus"
+           class="muted"
+           role="status"></p>
+
     </div>
-    <div class="footnote">
-     StudySync prototype · Local demo data · Java Servlet/MySQL integration ready
+
+</section>
+
+
+<!-- =======================================
+     SHARED APPLICATION HEADER
+======================================== -->
+
+<div class="shell" hidden>
+
+    <header class="topbar">
+
+        <div class="brand">
+            <span class="brand-icon">∞</span>
+            <strong>StudySync</strong>
+        </div>
+
+        <nav aria-label="Main navigation">
+
+            <button class="nav active"
+                    data-view="Dashboard">
+                ▥ Dashboard
+            </button>
+
+            <button class="nav"
+                    data-view="Timeline">
+                ◷ Timeline
+            </button>
+
+            <button class="nav"
+                    data-view="Brain Dump">
+                ▤ Brain Dump
+            </button>
+
+            <button class="nav"
+                    data-view="Agent">
+                ♙ Agent
+            </button>
+
+        </nav>
+
+        <div class="top-actions">
+
+            <button class="focus-toggle"
+                    id="focusMode">
+                ● Focus Mode
+            </button>
+
+            <button class="icon-btn"
+                    id="themeToggle"
+                    title="Toggle dark mode">
+                ☾
+            </button>
+
+            <div class="profile-menu">
+
+                <button class="avatar"
+                        id="profileButton"
+                        aria-label="Account menu"
+                        aria-expanded="false">
+                    SS
+                </button>
+
+                <div id="profileDropdown"
+                     class="profile-dropdown"
+                     hidden>
+
+                    <strong id="profileName">
+                        Student
+                    </strong>
+
+                    <button class="outline"
+                            id="logout">
+                        Sign out
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <main>
+
+        <div class="heading">
+
+            <div>
+                <h1>Executive Workspace</h1>
+
+                <p id="pageSubtitle">
+                    Less planning. More progress.
+                    Your adaptive academic command center.
+                </p>
+            </div>
+
+            <div class="heading-actions">
+
+                <span class="semester">
+                    Semester Workspace
+                </span>
+
+                <button class="outline"
+                        id="settingsBtn">
+                    ⚙ Settings
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <!-- =======================================
+             DASHBOARD
+        ======================================== -->
+
+        <div class="dashboard">
+
+            <!-- FOCUS ZONE -->
+
+            <section class="panel focus-panel"
+                     id="focusPanel">
+
+                <div class="panel-head">
+
+                    <h2>◯ Focus Zone</h2>
+
+                    <span class="soft-badge"
+                          id="taskCount">
+                        0 tasks remaining
+                    </span>
+
+                </div>
+
+                <div class="focus-body">
+
+                    <div class="timer" id="timerRing">
+
+                        <div class="timer-inner">
+
+                            <strong id="timerText">
+                                25:00
+                            </strong>
+
+                            <span id="timerMode">
+                                DEEP WORK
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                    <span class="eyebrow">
+                        CURRENT MICRO-TASK
+                    </span>
+
+                    <div class="micro-task"
+                         id="currentTask">
+                        Add a task to get started
+                    </div>
+
+                </div>
+
+                <div class="focus-actions">
+
+                    <button class="primary"
+                            id="startTimer">
+                        ▶ Start
+                    </button>
+
+                    <button class="secondary"
+                            id="breakTimer">
+                        ☕ Short Break
+                    </button>
+
+                    <button class="outline"
+                            id="completeTask">
+                        ✓ Mark task done
+                    </button>
+
+                    <button class="icon-btn"
+                            id="resetTimer"
+                            title="Reset timer">
+                        ↻
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- NOW & NEXT -->
+
+            <section class="panel schedule-panel"
+                     id="schedulePanel">
+
+                <div class="panel-head">
+
+                    <div>
+                        <h2>▣ Now &amp; Next</h2>
+                        <p>Today's adaptive plan</p>
+                    </div>
+
+                    <span class="soft-badge"
+                          id="todayLabel"></span>
+
+                </div>
+
+                <div class="schedule-list"
+                     id="scheduleList"></div>
+
+                <div class="priority-head">
+
+                    <span>IMMEDIATE PRIORITIES</span>
+
+                    <div class="toolbar">
+
+                        <button class="text-btn"
+                                data-open-page="Tasks">
+                            View all
+                        </button>
+
+                        <button class="text-btn"
+                                id="addTask">
+                            + Add task
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="priority-list"
+                     id="priorityList"></div>
+
+            </section>
+
+
+            <!-- BRAIN DUMP PREVIEW -->
+
+            <section class="panel dump-panel"
+                     id="dumpPanel">
+
+                <div class="panel-head">
+
+                    <div>
+                        <h2>☼ Brain Dump</h2>
+                        <p>Offload thoughts. We'll organize the next step.</p>
+                    </div>
+
+                    <button class="secondary small"
+                            id="categorizeBtn">
+                        ✦ Auto-Categorize
+                    </button>
+
+                </div>
+
+                <textarea
+                    id="brainInput"
+                    placeholder="Write down your thoughts, ideas and upcoming assignments...">
+                </textarea>
+
+                <div class="bottom-row">
+
+                    <button class="text-btn"
+                            data-open-page="Brain Dump">
+                        View saved notes
+                    </button>
+
+                    <button class="secondary"
+                            id="saveNote">
+                        ▣ Save to Notes
+                    </button>
+
+                </div>
+
+                <div class="notes"
+                     id="noteList"></div>
+
+            </section>
+
+
+            <!-- AGENT PREVIEW -->
+
+            <section class="panel agent-panel"
+                     id="agentPanel">
+
+                <div class="panel-head">
+
+                    <h2>♙ Agent Command</h2>
+
+                    <span class="status">
+                        ● Agent
+                    </span>
+
+                </div>
+
+                <div class="chat" id="chat"></div>
+
+                <form class="agent-form"
+                      id="agentForm">
+
+                    <input
+                        id="agentInput"
+                        aria-label="Agent message"
+                        placeholder="Try: Finish my algorithms project by Friday"
+                        required>
+
+                    <button class="primary"
+                            type="submit">
+                        ➤
+                    </button>
+
+                </form>
+
+            </section>
+
+        </div>
+
+
+        <!-- =======================================
+             TASK MANAGEMENT
+        ======================================== -->
+
+        <section class="panel full-page"
+                 id="tasksPage"
+                 hidden>
+
+            <div class="panel-head">
+
+                <h2>Assignments &amp; Microtasks</h2>
+
+                <button class="primary"
+                        data-add>
+                    + Add task
+                </button>
+
+            </div>
+
+            <form id="taskFilter" class="toolbar">
+
+                <input name="search"
+                       placeholder="Search tasks..."
+                       aria-label="Search tasks">
+
+                <select name="status"
+                        aria-label="Task status">
+
+                    <option value="">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+
+                </select>
+
+                <button class="secondary">
+                    Filter
+                </button>
+
+            </form>
+
+            <div class="scroll-area"
+                 id="allTasks"></div>
+
+        </section>
+
+
+        <!-- =======================================
+             TIMELINE PAGE
+        ======================================== -->
+
+        <section class="panel full-page"
+                 id="timelinePage"
+                 hidden>
+
+            <div class="timeline-filters toolbar">
+
+                <select id="eventFilter"
+                        aria-label="Filter events">
+
+                    <option value="">All Events</option>
+                    <option value="Study">Study</option>
+                    <option value="Class">Class</option>
+                    <option value="Work">Work</option>
+                    <option value="Booked">Booked</option>
+
+                </select>
+
+                <button class="filter-chip"
+                        data-event-type="Study">
+                    <span class="category-dot study"></span>
+                    Study
+                </button>
+
+                <button class="filter-chip"
+                        data-event-type="Class">
+                    <span class="category-dot class"></span>
+                    Class
+                </button>
+
+                <button class="filter-chip"
+                        data-event-type="Work">
+                    <span class="category-dot work"></span>
+                    Work
+                </button>
+
+                <button class="filter-chip"
+                        data-event-type="Booked">
+                    ▣ Booked
+                </button>
+
+                <select id="eventStatus"
+                        aria-label="Completion status">
+
+                    <option value="">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+
+                </select>
+
+            </div>
+
+            <div class="calendar-layout">
+
+                <div class="calendar-container">
+
+                    <div class="calendar-header">
+
+                        <div class="toolbar">
+
+                            <button class="outline"
+                                    id="prevMonth"
+                                    aria-label="Previous month">
+                                ‹
+                            </button>
+
+                            <button class="outline"
+                                    id="todayMonth">
+                                Today
+                            </button>
+
+                            <button class="outline"
+                                    id="nextMonth"
+                                    aria-label="Next month">
+                                ›
+                            </button>
+
+                        </div>
+
+                        <h2 id="monthLabel">Calendar</h2>
+
+                    </div>
+
+                    <div id="calendar"
+                         class="calendar"></div>
+
+                </div>
+
+                <aside class="event-detail">
+
+                    <h2>▣ Event Details</h2>
+
+                    <div id="eventDetail"
+                         aria-live="polite">
+                        Select a date or event.
+                    </div>
+
+                </aside>
+
+            </div>
+
+        </section>
+
+
+        <!-- =======================================
+             BRAIN DUMP PAGE
+        ======================================== -->
+
+        <section id="notesPage"
+                 class="full-page"
+                 hidden>
+
+            <div class="notes-layout">
+
+                <!-- LEFT: SAVED NOTES -->
+
+                <aside class="panel note-sidebar">
+
+                    <div class="panel-head">
+
+                        <h2>▤ My Notes</h2>
+
+                        <button class="secondary"
+                                id="newNote">
+                            + New Note
+                        </button>
+
+                    </div>
+
+                    <input id="noteSearch"
+                           type="search"
+                           placeholder="Search notes..."
+                           aria-label="Search notes">
+
+                    <div class="toolbar note-filters">
+
+                        <select id="noteCategoryFilter"
+                                aria-label="Filter notes">
+
+                            <option value="">All Notes</option>
+                            <option value="Study">Study</option>
+                            <option value="Work">Work</option>
+                            <option value="Ideas">Ideas</option>
+                            <option value="Other">Other</option>
+                            <option value="favorite">Favorites</option>
+
+                        </select>
+
+                    </div>
+
+                    <div id="allNotes"
+                         class="scroll-area"></div>
+
+                </aside>
+
+
+                <!-- RIGHT: NOTE EDITOR -->
+
+                <section class="panel note-workspace">
+
+                    <form id="noteEditor"
+                          class="dialog-content">
+
+                        <input id="noteTitle"
+                               class="note-title-input"
+                               placeholder="Untitled note"
+                               aria-label="Note title"
+                               maxlength="100"
+                               required>
+
+                        <div class="note-meta">
+
+                            <div class="toolbar"
+                                 id="noteTags"></div>
+
+                            <span id="saveStatus"
+                                  class="muted"
+                                  role="status">
+                                No note selected
+                            </span>
+
+                        </div>
+
+                        <div class="toolbar">
+
+                            <select id="noteCategory"
+                                    aria-label="Note category">
+
+                                <option value="Other">Other</option>
+                                <option value="Study">Study</option>
+                                <option value="Work">Work</option>
+                                <option value="Ideas">Ideas</option>
+
+                            </select>
+
+                            <button class="outline"
+                                    id="tagNote"
+                                    type="button">
+                                + Tag note
+                            </button>
+
+                            <button class="outline"
+                                    id="favoriteNote"
+                                    type="button">
+                                ☆ Favorite
+                            </button>
+
+                        </div>
+
+                        <div class="rich-editor">
+
+                            <div class="editor-toolbar">
+
+                                <button type="button"
+                                        data-format="bold"
+                                        title="Bold markup">
+                                    <strong>B</strong>
+                                </button>
+
+                                <button type="button"
+                                        data-format="italic"
+                                        title="Italic markup">
+                                    <em>I</em>
+                                </button>
+
+                                <button type="button"
+                                        data-format="underline"
+                                        title="Underline markup">
+                                    <u>U</u>
+                                </button>
+
+                                <button type="button"
+                                        data-format="code"
+                                        title="Code markup">
+                                    &lt;/&gt;
+                                </button>
+
+                                <span class="toolbar-divider"></span>
+
+                                <button type="button"
+                                        data-format="bullet">
+                                    • List
+                                </button>
+
+                                <button type="button"
+                                        data-format="numbered">
+                                    1. List
+                                </button>
+
+                                <button type="button"
+                                        data-format="check">
+                                    ☐ Checklist
+                                </button>
+
+                                <button type="button"
+                                        data-format="link">
+                                    Link
+                                </button>
+
+                            </div>
+
+                            <textarea id="noteBody"
+                                      placeholder="Capture your thoughts here..."
+                                      aria-label="Note content"
+                                      required></textarea>
+
+                        </div>
+
+                        <div class="note-actions toolbar">
+
+                            <button class="primary">
+                                ▣ Save
+                            </button>
+
+                            <label class="autosave-toggle">
+
+                                <input id="autosaveEnabled"
+                                       type="checkbox"
+                                       checked>
+
+                                Auto-Save
+
+                            </label>
+
+                            <button class="outline"
+                                    id="deleteNote"
+                                    type="button">
+                                Delete
+                            </button>
+
+                        </div>
+
+                    </form>
+
+
+                    <!-- NOTE INSIGHTS -->
+
+                    <div class="insights-panel">
+
+                        <h2>☼ Insights</h2>
+
+                        <div class="insights-grid">
+
+                            <div class="insight-box">
+
+                                <h3>Detected Categories</h3>
+
+                                <div id="detectedCategories"
+                                     class="toolbar"></div>
+
+                            </div>
+
+                            <div class="insight-box">
+
+                                <h3>Extracted Action Items</h3>
+
+                                <div id="extractedItems"></div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+        </section>
+
+
+        <!-- =======================================
+             AGENT PAGE
+        ======================================== -->
+
+        <section class="full-page"
+                 id="agentPage"
+                 hidden>
+
+            <div class="agent-layout">
+
+                <!-- LEFT: CONVERSATION -->
+
+                <section class="panel agent-conversation">
+
+                    <div class="agent-header">
+
+                        <span class="agent-avatar">
+                            ♙
+                        </span>
+
+                        <h2>StudySync Agent</h2>
+
+                        <span class="status"
+                              id="agentConnectionStatus">
+                            ● Agent workspace
+                        </span>
+
+                        <button class="icon-btn"
+                                id="refreshAgent"
+                                title="Refresh agent conversation">
+                            ↻
+                        </button>
+
+                    </div>
+
+                    <div id="fullChat"
+                         class="chat"
+                         aria-live="polite"></div>
+
+                    <form id="fullAgentForm"
+                          class="agent-form">
+
+                        <input
+                            placeholder="Message StudySync Agent..."
+                            aria-label="Message"
+                            required>
+
+                        <button class="primary"
+                                type="submit">
+                            ➤
+                        </button>
+
+                    </form>
+
+                </section>
+
+
+                <!-- RIGHT: AGENT SIDEBAR -->
+
+                <aside class="agent-sidebar">
+
+                    <section class="panel">
+
+                        <div class="panel-head">
+
+                            <h2>▤ Action Queue</h2>
+
+                            <span id="pendingActions"
+                                  class="soft-badge">
+                                0 pending
+                            </span>
+
+                        </div>
+
+                        <div id="actionQueue"
+                             class="scroll-area"></div>
+
+                    </section>
+
+                    <section class="panel">
+
+                        <div class="panel-head">
+                            <h2>✓ Recent Results</h2>
+                        </div>
+
+                        <div id="recentResults"
+                             class="scroll-area"></div>
+
+                    </section>
+
+                    <section class="panel">
+
+                        <h2>This Week at a Glance</h2>
+
+                        <div class="stat-row">
+
+                            <span>▣ Events scheduled</span>
+
+                            <strong id="weekEvents">
+                                0
+                            </strong>
+
+                        </div>
+
+                        <div class="stat-row">
+
+                            <span>✓ Actions completed</span>
+
+                            <strong id="completedActions">
+                                0
+                            </strong>
+
+                        </div>
+
+                        <div class="stat-row">
+
+                            <span>◷ Actions pending</span>
+
+                            <strong id="weekPending">
+                                0
+                            </strong>
+
+                        </div>
+
+                    </section>
+
+                </aside>
+
+            </div>
+
+        </section>
+
+        <div class="footnote">
+            StudySync · Academic Workspace
+        </div>
+
+    </main>
+
+</div>
+
+
+<!-- =======================================
+     TASK DIALOG
+======================================== -->
+
+<dialog id="taskDialog">
+
+    <form id="taskForm"
+          class="dialog-content">
+
+        <h2>Add an assignment</h2>
+
+        <label>
+            Assignment name
+            <input name="title"
+                   maxlength="100"
+                   required>
+        </label>
+
+        <label>
+            Due date
+            <input name="due"
+                   type="date"
+                   required>
+        </label>
+
+        <label>
+            Estimated effort (hours)
+
+            <input name="hours"
+                   type="number"
+                   min="0.5"
+                   max="40"
+                   step="0.5"
+                   value="2"
+                   required>
+        </label>
+
+        <label>
+            Priority
+
+            <select name="priority">
+                <option>High</option>
+                <option selected>Medium</option>
+                <option>Low</option>
+            </select>
+        </label>
+
+        <div class="dialog-actions">
+
+            <button class="outline"
+                    id="cancelTask"
+                    type="button">
+                Cancel
+            </button>
+
+            <button class="primary"
+                    type="submit">
+                Create &amp; auto-plan
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+
+<!-- =======================================
+     SETTINGS DIALOG
+======================================== -->
+
+<dialog id="settingsDialog">
+
+    <div class="dialog-content">
+
+        <h2>Planning settings</h2>
+
+        <label>
+            Daily study window begins
+            <input type="time"
+                   id="studyStart"
+                   value="09:00">
+        </label>
+
+        <label>
+            Daily study window ends
+            <input type="time"
+                   id="studyEnd"
+                   value="21:00">
+        </label>
+
+        <div class="dialog-actions">
+
+            <button class="primary"
+                    id="saveSettings">
+                Save settings
+            </button>
+
+            <button class="outline"
+                    id="closeSettings">
+                Close
+            </button>
+
+        </div>
+
     </div>
-   </main>
-  </div>
-  <dialog id="taskDialog">
-   <form class="dialog-content" id="taskForm">
-    <h2>
-     Add an assignment
-    </h2>
-    <label>
-     Assignment name
-     <input maxlength="100" name="title" placeholder="e.g. Algorithms Homework 8" required=""/>
-    </label>
-    <label>
-     Due date
-     <input name="due" required="" type="date"/>
-    </label>
-    <label>
-     Estimated effort (hours)
-     <input max="40" min="0.5" name="hours" required="" step="0.5" type="number" value="2"/>
-    </label>
-    <label>
-     Priority
-     <select name="priority">
-      <option>
-       High
-      </option>
-      <option selected="">
-       Medium
-      </option>
-      <option>
-       Low
-      </option>
-     </select>
-    </label>
-    <div class="dialog-actions">
-     <button class="outline" id="cancelTask" type="button">
-      Cancel
-     </button>
-     <button class="primary" type="submit">
-      Create &amp; auto-plan
-     </button>
-    </div>
-   </form>
-  </dialog>
-  <dialog id="settingsDialog">
-   <div class="dialog-content">
-    <h2>
-     Planning settings
-    </h2>
-    <label>
-     Daily study window begins
-     <input id="studyStart" type="time" value="09:00"/>
-    </label>
-    <label>
-     Daily study window ends
-     <input id="studyEnd" type="time" value="21:00"/>
-    </label>
-    <p class="muted">
-     The demo schedules tasks in free 30-minute blocks around existing events.
-    </p>
-    <div class="dialog-actions">
-     <button class="primary" id="saveSettings">
-      Save settings
-     </button>
-     <button class="outline" id="closeSettings">
-      Close
-     </button>
-    </div>
-   </div>
-  </dialog>
-  <div class="toast" id="toast" role="status">
-  </div>
-  <script src="script.js">
-  </script>
- </body>
+
+</dialog>
+
+
+<!-- =======================================
+     GLOBAL UI FEEDBACK
+======================================== -->
+
+<div id="busy"
+     role="status"
+     hidden>
+    Working...
+</div>
+
+<div class="toast"
+     id="toast"
+     role="status"></div>
+
+</body>
 </html>

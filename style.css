@@ -544,3 +544,2161 @@ body.dark .note {
         display:none
     }
 }
+
+/* ==========================================
+   STUDYSYNC - APPROVED UI DESIGN UPDATE
+   Login, Registration, Reset Password,
+   Timeline, Brain Dump and Agent
+   ========================================== */
+
+:root {
+    --navy: #142542;
+    --accent: #2667eb;
+    --page-bg: #f5f7fb;
+    --soft-blue: #eaf1ff;
+    --soft-green: #e7f9ed;
+    --soft-purple: #eeebfc;
+    --danger: #b42336;
+}
+
+/* ==========================================
+   1. SHARED LAYOUT
+   ========================================== */
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+}
+
+.shell {
+    max-width: none;
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    border: 3px solid #4e69bd;
+    border-radius: 12px;
+    background: #f8f9fc;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.topbar {
+    flex-shrink: 0;
+    min-height: 72px;
+    padding: 0 28px;
+    position: relative;
+    z-index: 20;
+}
+
+main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 24px 28px 12px;
+    gap: 18px;
+}
+
+.heading {
+    flex-shrink: 0;
+}
+
+.heading h1 {
+    font-size: 27px;
+    font-weight: 750;
+}
+
+.heading p {
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.dashboard {
+    min-height: 0;
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows:
+        minmax(0, 1.3fr)
+        minmax(0, 1fr);
+    gap: 16px;
+}
+
+.dashboard > .panel {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.dashboard .priority-list,
+.dashboard .schedule-list,
+.dashboard .chat,
+.dashboard .notes {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.panel {
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    min-width: 0;
+    min-height: 0;
+}
+
+.panel-head h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.full-page {
+    min-height: 0;
+    flex: 1;
+    overflow: hidden;
+}
+
+.footnote {
+    flex: none;
+    padding: 4px;
+}
+
+.scroll-area {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+button,
+input,
+textarea,
+select {
+    transition:
+        background-color 0.15s,
+        border-color 0.15s;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* ==========================================
+   2. PROFILE MENU
+   ========================================== */
+
+.profile-menu {
+    position: relative;
+}
+
+.avatar {
+    min-width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 0;
+    cursor: pointer;
+    padding: 0 10px;
+}
+
+.profile-dropdown {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    width: 190px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 8px 30px #14254218;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    z-index: 100;
+    overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   3. AUTHENTICATION DESIGN
+   ========================================== */
+
+.auth-screen {
+    min-height: 100dvh;
+    height: 100dvh;
+
+    display: grid;
+    place-items: center;
+
+    padding: 30px;
+    overflow-y: auto;
+
+    border: 3px solid #4e69bd;
+    border-radius: 14px;
+
+    background:
+        radial-gradient(
+            ellipse at 100% 0%,
+            #e8edfc 0,
+            transparent 45%
+        ),
+        radial-gradient(
+            ellipse at 0% 100%,
+            #e9eefb 0,
+            transparent 40%
+        ),
+        #f5f7fb;
+}
+
+.auth-card {
+    width: min(500px, 100%);
+    padding: 36px 40px;
+    margin: auto;
+    border: 1px solid #ccd8f1;
+    border-radius: 22px;
+    background: var(--surface);
+    box-shadow: 0 16px 60px #1425420d;
+    overflow: visible;
+}
+
+.auth-card .brand {
+    font-size: 28px;
+    gap: 15px;
+    margin-bottom: 32px;
+}
+
+.auth-card .brand-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 35px;
+    border-radius: 12px;
+}
+
+.auth-card h1 {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.7px;
+    margin: 0 0 10px;
+}
+
+.auth-subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 26px;
+}
+
+.auth-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+    margin: 0;
+}
+
+.auth-card form > label {
+    font-size: 14px;
+    font-weight: 700;
+    gap: 8px;
+}
+
+.auth-card input:not([type="checkbox"]) {
+    width: 100%;
+    height: 46px;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-weight: 400;
+    background: var(--surface);
+    border: 1px solid #cad5e7;
+    border-radius: 10px;
+}
+
+.auth-card input::placeholder {
+    color: #8490a3;
+}
+
+.auth-card input:focus {
+    border-color: var(--accent);
+}
+
+.password-field {
+    display: flex;
+    position: relative;
+    width: 100%;
+}
+
+.password-field input {
+    padding-right: 72px !important;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    padding: 7px;
+}
+
+.auth-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.auth-options .remember-label {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 400;
+    gap: 7px;
+    cursor: pointer;
+}
+
+.auth-options input {
+    margin: 0;
+}
+
+.auth-submit {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 10px;
+    margin-top: 4px;
+}
+
+.auth-footer {
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.auth-footer button {
+    font-weight: 700;
+    padding: 4px;
+}
+
+.auth-info {
+    padding: 15px;
+    margin-top: 20px;
+    background: var(--blue);
+    color: #2456ae;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.auth-card .error {
+    margin: 0;
+}
+
+.auth-card .error:empty {
+    display: none;
+}
+
+#authStatus:empty {
+    display: none;
+}
+
+#authStatus {
+    margin: 16px 0 0;
+    text-align: center;
+    line-height: 1.5;
+}
+
+/* ==========================================
+   4. TIMELINE FILTERS
+   ========================================== */
+
+.timeline-filters {
+    flex: none;
+    padding-bottom: 3px;
+}
+
+.timeline-filters select {
+    background: var(--blue);
+    color: inherit;
+    font-weight: 600;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 15px;
+    color: inherit;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+.filter-chip.active {
+    border-color: var(--accent);
+    background: var(--blue);
+}
+
+.category-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.category-dot.study {
+    background: #8ebd72;
+}
+
+.category-dot.class {
+    background: #86aff2;
+}
+
+.category-dot.work {
+    background: #9184d8;
+}
+
+/* ==========================================
+   5. TIMELINE CALENDAR
+   ========================================== */
+
+.calendar-layout {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 2.6fr)
+        minmax(260px, 1fr);
+
+    gap: 18px;
+    min-height: 0;
+    flex: 1;
+    overflow: hidden;
+}
+
+.calendar-container {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.calendar-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    flex: none;
+    gap: 12px;
+}
+
+.calendar-header h2 {
+    font-size: 22px;
+    margin: 0 auto;
+    padding-right: 12%;
+    white-space: nowrap;
+}
+
+.calendar-header .outline {
+    min-width: 36px;
+    padding: 8px 12px;
+}
+
+.calendar {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+
+    grid-template-columns:
+        repeat(7, minmax(0, 1fr));
+
+    grid-template-rows:
+        34px repeat(6, minmax(90px, 1fr));
+
+    gap: 1px;
+
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+
+    overflow: auto;
+}
+
+.weekday {
+    min-height: 0;
+    padding: 8px 4px;
+    background: #f3f5fa;
+    color: #53617c;
+    text-align: center;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.day-cell {
+    background: var(--surface);
+    min-width: 0;
+    min-height: 0;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow: hidden;
+}
+
+.day-cell.outside {
+    background: var(--page-bg);
+    opacity: 0.65;
+}
+
+.day-cell.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    background: var(--blue);
+}
+
+.day-number {
+    align-self: flex-start;
+    min-width: 25px;
+    height: 25px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    color: inherit;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.day-cell.today .day-number {
+    background: #2667eb;
+    color: white;
+}
+
+.day-events {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.event-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    width: 100%;
+    padding: 6px;
+    margin: 3px 0;
+
+    text-align: left;
+    white-space: normal;
+
+    border-radius: 6px;
+    font-size: 10px;
+    color: #2456ae;
+    background: #eaf1ff;
+}
+
+.event-chip strong,
+.event-chip small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.event-chip.study {
+    background: #e7f5e9;
+    color: #1d6548;
+}
+
+.event-chip.class {
+    background: #e7effd;
+    color: #2357a8;
+}
+
+.event-chip.work {
+    background: #eeebfc;
+    color: #5b4aa4;
+}
+
+.event-chip.booked {
+    background: #e4eff5;
+    color: #245875;
+}
+
+/* Completed plans remain visible. */
+
+.event-chip.completed,
+.event-card.completed {
+    opacity: 0.62;
+}
+
+.event-chip.completed strong,
+.event-chip.completed small,
+.event-card.completed .event-title,
+.event-card.completed .event-time,
+.schedule-item.completed strong {
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+}
+
+.more-events {
+    display: block;
+    width: 100%;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    padding: 4px;
+    text-align: left;
+}
+
+/* ==========================================
+   6. TIMELINE EVENT DETAILS
+   ========================================== */
+
+.event-detail {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    padding: 17px;
+    overflow: hidden;
+}
+
+.event-detail > h2 {
+    margin-bottom: 18px;
+    flex-shrink: 0;
+}
+
+#eventDetail {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1;
+}
+
+.selected-date {
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--blue);
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 13px;
+}
+
+.event-card {
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 12px;
+    background: var(--surface);
+}
+
+.event-card.study {
+    border-color: #c8e4d3;
+}
+
+.event-card.class {
+    border-color: #c7dafa;
+}
+
+.event-card.work {
+    border-color: #d9d1f5;
+}
+
+.event-card.booked {
+    border-color: #c6dce8;
+}
+
+.event-card .event-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 750;
+    line-height: 1.5;
+}
+
+.event-card .event-time {
+    font-size: 13px;
+    margin: 12px 0 8px;
+    color: var(--muted);
+}
+
+.event-card .event-description {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 7px 0;
+    overflow-wrap: anywhere;
+}
+
+.completion-label {
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--green);
+    margin: 10px 0 0;
+}
+
+/* ==========================================
+   7. SHARED CATEGORY TAGS
+   ========================================== */
+
+.category-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    font-size: 11px;
+    font-weight: 650;
+
+    padding: 6px 9px;
+    border-radius: 7px;
+
+    background: var(--blue);
+    color: #2456ae;
+}
+
+.category-tag.study {
+    background: #e7f5e9;
+    color: #19643e;
+}
+
+.category-tag.work {
+    background: #eeebfc;
+    color: #5b4aa4;
+}
+
+.category-tag.ideas,
+.category-tag.class {
+    background: #e7effd;
+    color: #2357a8;
+}
+
+.category-tag.other {
+    background: #eef1f5;
+    color: #53617c;
+}
+
+/* ==========================================
+   8. BRAIN DUMP LAYOUT
+   ========================================== */
+
+#notesPage {
+    gap: 0;
+}
+
+.notes-layout {
+    flex: 1;
+    min-height: 0;
+
+    display: grid;
+    grid-template-columns:
+        minmax(240px, 1fr)
+        minmax(0, 2fr);
+
+    gap: 16px;
+}
+
+.note-sidebar,
+.note-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    min-height: 0;
+    padding: 16px;
+}
+
+.note-sidebar #noteSearch {
+    width: 100%;
+    font-size: 13px;
+}
+
+.note-filters {
+    flex-shrink: 0;
+}
+
+.note-filters select {
+    width: 100%;
+}
+
+#allNotes {
+    padding: 0;
+    border: 0;
+    overflow-y: auto;
+}
+
+.note-select {
+    display: block;
+    width: 100%;
+    padding: 15px;
+
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: inherit;
+
+    border-radius: 10px;
+    text-align: left;
+    margin-bottom: 10px;
+}
+
+.note-select.active {
+    background: var(--blue);
+    border-color: #7197ef;
+}
+
+.note-select:hover {
+    background: var(--blue);
+}
+
+.note-card-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.note-card-snippet {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted);
+    font-size: 12px;
+    margin: 7px 0 10px;
+}
+
+.note-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.note-card-meta time {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+/* ==========================================
+   9. BRAIN DUMP EDITOR
+   ========================================== */
+
+.note-workspace {
+    overflow-y: auto;
+}
+
+#noteEditor {
+    flex: 1;
+    min-height: 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: visible;
+}
+
+.note-title-input {
+    flex: none;
+    width: 100%;
+    padding: 12px 15px !important;
+    font-size: 22px;
+    font-weight: 750;
+    background: var(--page-bg);
+}
+
+.note-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+#noteTags {
+    flex: 1;
+    flex-wrap: wrap;
+}
+
+#saveStatus {
+    font-size: 12px;
+    color: var(--green);
+}
+
+.rich-editor {
+    flex: 1;
+    min-height: 190px;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.editor-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
+    flex-wrap: wrap;
+
+    border-bottom: 1px solid var(--border);
+    background: #f8f9fc;
+    flex: none;
+}
+
+.editor-toolbar button {
+    background: transparent;
+    color: inherit;
+    padding: 7px 9px;
+    min-width: 28px;
+    border-radius: 5px;
+    font-size: 13px;
+}
+
+.editor-toolbar button:hover {
+    background: var(--blue);
+}
+
+.toolbar-divider {
+    height: 20px;
+    width: 1px;
+    background: var(--border);
+}
+
+#noteBody {
+    flex: 1;
+    min-height: 150px;
+    height: auto;
+    width: 100%;
+
+    border: 0;
+    border-radius: 0;
+    padding: 15px;
+
+    resize: none;
+    font-size: 14px;
+    line-height: 1.8;
+
+    background: var(--surface);
+}
+
+.note-actions {
+    flex: none;
+}
+
+.autosave-toggle {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px;
+
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #cbdcff;
+    background: var(--blue);
+    color: inherit;
+
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* ==========================================
+   10. BRAIN DUMP INSIGHTS
+   ========================================== */
+
+.insights-panel {
+    flex-shrink: 0;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.insights-panel h2 {
+    font-size: 16px;
+    margin-bottom: 12px;
+}
+
+.insights-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 12px;
+}
+
+.insight-box {
+    background: var(--page-bg);
+    padding: 14px;
+    border-radius: 9px;
+    min-width: 0;
+    min-height: 90px;
+}
+
+.insight-box h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+}
+
+#extractedItems {
+    max-height: 130px;
+    overflow-y: auto;
+}
+
+.extracted-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 5px 0;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   11. AGENT PAGE LAYOUT
+   ========================================== */
+
+#agentPage {
+    gap: 0;
+}
+
+.agent-layout {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 2.5fr)
+        minmax(260px, 1fr);
+
+    gap: 16px;
+    min-height: 0;
+    flex: 1;
+}
+
+.agent-conversation {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 16px;
+}
+
+.agent-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 14px;
+    flex-shrink: 0;
+}
+
+.agent-header h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.agent-header .icon-btn {
+    margin-left: auto;
+}
+
+.agent-avatar {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--blue);
+    color: #2456ae;
+    font-size: 21px;
+}
+
+#fullChat {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    padding: 20px 0;
+    overflow-y: auto;
+}
+
+#fullChat .message {
+    max-width: 85%;
+    padding: 13px 16px;
+    line-height: 1.65;
+}
+
+#fullChat .agent-message {
+    background: #f0f2f7;
+    color: #243650;
+}
+
+#fullChat .user-message {
+    background: #e3ebfc;
+    color: #142542;
+}
+
+#fullAgentForm {
+    flex-shrink: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+#fullAgentForm input {
+    min-height: 45px;
+    border-radius: 9px;
+}
+
+.agent-sidebar {
+    min-height: 0;
+    display: grid;
+
+    grid-template-rows:
+        minmax(0, 1fr)
+        minmax(0, 1fr)
+        auto;
+
+    gap: 14px;
+}
+
+.agent-sidebar .panel {
+    display: flex;
+    flex-direction: column;
+    padding: 15px;
+}
+
+.agent-sidebar .panel-head {
+    margin-bottom: 10px;
+}
+
+.agent-sidebar h2 {
+    font-size: 16px;
+}
+
+/* ==========================================
+   12. AGENT APPROVAL / ACTION RESULTS
+   ========================================== */
+
+.approval-card {
+    align-self: flex-start;
+    width: min(90%, 600px);
+
+    padding: 17px;
+    border-radius: 12px;
+
+    background: #f5f4fe;
+    border: 1px solid #d9d1f5;
+    overflow-wrap: anywhere;
+}
+
+.approval-card h3,
+.result-card h3 {
+    margin: 0 0 8px;
+    font-size: 14px;
+}
+
+.approval-card p,
+.result-card p {
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.approval-card .toolbar {
+    margin-top: 12px;
+}
+
+.result-card {
+    width: min(90%, 600px);
+    padding: 15px;
+    border-radius: 10px;
+    background: #f0f9f3;
+    border: 1px solid #c9e6d4;
+    overflow-wrap: anywhere;
+}
+
+.result-card.failed {
+    background: #fff0f0;
+    border-color: #efc7c7;
+}
+
+.result-card.rejected {
+    background: #f4f5f8;
+    border-color: var(--border);
+}
+
+.result-card small {
+    color: var(--muted);
+}
+
+.queue-card {
+    margin-bottom: 9px;
+    padding: 12px;
+
+    border: 1px solid var(--border);
+    border-radius: 9px;
+
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.queue-card strong {
+    display: block;
+    margin-bottom: 5px;
+}
+
+.queue-card small {
+    display: block;
+    color: var(--muted);
+}
+
+.queue-card .toolbar {
+    margin-top: 10px;
+}
+
+.stat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    background: var(--page-bg);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+.message-time {
+    display: block;
+    color: var(--muted);
+    font-size: 10px;
+    text-align: right;
+    margin-top: 7px;
+}
+
+/* ==========================================
+   13. SCROLLBAR
+   ========================================== */
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: #c5d2e5 transparent;
+}
+
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #c5d2e5;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+/* ==========================================
+   14. DARK MODE
+   ========================================== */
+
+body.dark {
+    --page-bg: #142035;
+    --soft-blue: #273b61;
+    --soft-green: #163c32;
+    --soft-purple: #322e52;
+}
+
+body.dark .shell,
+body.dark .auth-screen {
+    background: #142035;
+}
+
+body.dark .auth-card {
+    border-color: var(--border);
+}
+
+body.dark .auth-info,
+body.dark .category-tag {
+    background: #273b61;
+    color: #d5e4ff;
+}
+
+body.dark .weekday,
+body.dark .editor-toolbar,
+body.dark .insight-box {
+    background: #253249;
+    color: #e0e9f8;
+}
+
+body.dark .event-chip {
+    background: #273b61;
+    color: #d5e4ff;
+}
+
+body.dark .event-chip.study,
+body.dark .category-tag.study,
+body.dark .result-card {
+    background: #163c32;
+    color: #b8f3d0;
+}
+
+body.dark .event-chip.work,
+body.dark .approval-card {
+    background: #322e52;
+    color: #e5ddff;
+}
+
+body.dark #fullChat .agent-message {
+    background: #263650;
+    color: #e0e9f8;
+}
+
+body.dark #fullChat .user-message {
+    background: #31558a;
+    color: white;
+}
+
+body.dark .result-card.failed {
+    background: #462b37;
+    color: #ffc5ce;
+}
+
+body.dark .result-card.rejected {
+    background: #263650;
+    color: #e0e9f8;
+}
+
+/* ==========================================
+   15. RESPONSIVE DESIGN
+   ========================================== */
+
+@media (max-width: 1150px) {
+
+    .topbar {
+        height: auto;
+        padding: 12px 18px;
+    }
+
+    .calendar-layout {
+        grid-template-columns:
+            minmax(0, 2fr)
+            minmax(220px, 1fr);
+    }
+
+    .agent-layout {
+        grid-template-columns:
+            minmax(0, 2fr)
+            minmax(230px, 1fr);
+    }
+
+    .agent-header {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 900px),
+       (max-height: 650px) {
+
+    body {
+        overflow: auto;
+    }
+
+    .shell {
+        height: auto;
+        min-height: 100dvh;
+        overflow: visible;
+    }
+
+    main {
+        overflow: visible;
+        padding: 18px 14px;
+    }
+
+    .dashboard {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+    }
+
+    .dashboard > .panel {
+        min-height: 300px;
+        max-height: 520px;
+    }
+
+    .full-page {
+        overflow: visible;
+        min-height: 70vh;
+    }
+
+    .calendar-layout,
+    .notes-layout,
+    .agent-layout {
+        grid-template-columns: 1fr;
+        overflow: visible;
+    }
+
+    .calendar-container {
+        overflow-x: auto;
+    }
+
+    .calendar {
+        min-width: 600px;
+        min-height: 620px;
+    }
+
+    .event-detail {
+        max-height: 450px;
+    }
+
+    #allNotes {
+        max-height: 300px;
+    }
+
+    .note-workspace {
+        min-height: 650px;
+    }
+
+    #noteBody {
+        min-height: 260px;
+    }
+
+    .agent-conversation {
+        min-height: 550px;
+        height: 75vh;
+    }
+
+    .agent-sidebar {
+        grid-template-rows: auto;
+    }
+
+    .agent-sidebar .scroll-area {
+        max-height: 280px;
+    }
+}
+
+@media (max-width: 600px) {
+
+    .auth-screen {
+        padding: 18px;
+    }
+
+    .auth-card {
+        padding: 25px;
+    }
+
+    .auth-card h1 {
+        font-size: 27px;
+    }
+
+    .auth-card .brand {
+        font-size: 24px;
+    }
+
+    .topbar {
+        padding: 10px;
+    }
+
+    .heading h1 {
+        font-size: 23px;
+    }
+
+    .insights-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .calendar-header {
+        flex-wrap: wrap;
+    }
+
+    .calendar-header h2 {
+        padding: 0;
+    }
+
+    .agent-header .status {
+        font-size: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    * {
+        scroll-behavior: auto !important;
+        transition: none !important;
+    }
+}
+
+/* ==========================================
+   STUDYSYNC - COMPACT AUTHENTICATION DESIGN
+
+   Login
+   Registration
+   Forgot Password
+   Reset Password
+
+   ========================================== */
+
+
+/* ==========================================
+   1. AUTHENTICATION BACKGROUND
+   ========================================== */
+
+#auth.auth-screen {
+    position: fixed;
+
+    inset: 0;
+
+    width: 100%;
+    height: 100dvh;
+
+    min-height: 0;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    padding: 24px;
+
+    box-sizing: border-box;
+
+    overflow-y: auto;
+
+    border: 3px solid #4e69bd;
+    border-radius: 12px;
+
+    background:
+        radial-gradient(
+            ellipse at 100% 0%,
+            #e9edfc 0%,
+            transparent 45%
+        ),
+        radial-gradient(
+            ellipse at 0% 100%,
+            #e8edfc 0%,
+            transparent 40%
+        ),
+        #f5f7fb;
+}
+
+
+/* ==========================================
+   2. CENTERED AUTHENTICATION CARD
+   ========================================== */
+
+#auth .auth-card {
+
+    /* Prevent full-screen stretching */
+
+    flex: 0 0 auto;
+
+    width: 100%;
+    max-width: 420px;
+
+    height: auto;
+    min-height: 0;
+    max-height: none;
+
+    margin: auto;
+
+    padding: 30px 34px;
+
+    display: block;
+
+    box-sizing: border-box;
+
+    background: var(--surface, #ffffff);
+
+    border: 1px solid #ccd8f1;
+    border-radius: 18px;
+
+    box-shadow:
+        0 12px 40px rgba(20, 37, 66, 0.06);
+
+    overflow: visible;
+}
+
+
+/* ==========================================
+   3. STUDYSYNC BRAND
+   ========================================== */
+
+#auth .brand {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: flex-start;
+
+    gap: 12px;
+
+    margin: 0 0 26px;
+
+    font-size: 23px;
+    font-weight: 800;
+
+    color: #142542;
+}
+
+#auth .brand-icon {
+
+    width: 37px;
+    height: 37px;
+
+    flex-shrink: 0;
+
+    display: grid;
+    place-items: center;
+
+    background: #142542;
+    color: #ffffff;
+
+    border-radius: 9px;
+
+    font-size: 27px;
+}
+
+
+/* ==========================================
+   4. AUTHENTICATION HEADINGS
+   ========================================== */
+
+#auth h1 {
+
+    margin: 0 0 7px;
+
+    font-size: 28px;
+    font-weight: 800;
+
+    letter-spacing: -0.7px;
+
+    line-height: 1.2;
+
+    color: #142542;
+}
+
+#auth .auth-subtitle {
+
+    margin: 0 0 24px;
+
+    font-size: 12px;
+
+    line-height: 1.6;
+
+    color: #718096;
+}
+
+
+/* ==========================================
+   5. FORM LAYOUT
+   ========================================== */
+
+#auth form,
+#auth .dialog-content {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 15px;
+
+    width: 100%;
+
+    height: auto;
+
+    min-height: 0;
+
+    margin: 0;
+
+    padding: 0;
+}
+
+#auth form > label {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 6px;
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    color: #142542;
+}
+
+
+/* ==========================================
+   6. INPUT FIELDS
+   ========================================== */
+
+#auth input:not([type="checkbox"]) {
+
+    width: 100%;
+
+    height: 39px;
+
+    min-height: 39px;
+
+    max-height: 39px;
+
+    padding: 9px 12px;
+
+    border: 1px solid #d1daea;
+
+    border-radius: 8px;
+
+    box-sizing: border-box;
+
+    background: var(--surface, #ffffff);
+
+    color: #142542;
+
+    font-size: 12px;
+
+    font-weight: 400;
+
+    outline: none;
+}
+
+#auth input::placeholder {
+
+    color: #8792a6;
+}
+
+#auth input:not([type="checkbox"]):focus {
+
+    border-color: #2667eb;
+
+    box-shadow:
+        0 0 0 3px rgba(38, 103, 235, 0.08);
+}
+
+
+/* ==========================================
+   7. PASSWORD VISIBILITY
+   ========================================== */
+
+#auth .password-field {
+
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    width: 100%;
+}
+
+#auth .password-field input {
+
+    padding-right: 60px !important;
+}
+
+#auth .password-toggle {
+
+    position: absolute;
+
+    right: 8px;
+
+    top: 50%;
+
+    transform: translateY(-50%);
+
+    width: auto;
+
+    padding: 5px;
+
+    background: transparent;
+
+    color: #718096;
+
+    border: none;
+
+    font-size: 11px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+#auth .password-toggle:hover {
+
+    color: #2667eb;
+}
+
+#auth #passwordHint {
+
+    margin-top: -8px;
+
+    font-size: 11px;
+
+    color: #718096;
+}
+
+
+/* ==========================================
+   8. REMEMBER ME / FORGOT PASSWORD
+   ========================================== */
+
+#auth .auth-options {
+
+    display: flex;
+
+    flex-direction: row;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 8px;
+
+    margin: 0;
+
+    font-size: 11px;
+}
+
+#auth .remember-label {
+
+    display: flex;
+
+    flex-direction: row !important;
+
+    align-items: center;
+
+    gap: 6px;
+
+    font-size: 11px;
+
+    font-weight: 400;
+
+    white-space: nowrap;
+}
+
+#auth input[type="checkbox"] {
+
+    width: 14px;
+
+    height: 14px;
+
+    margin: 0;
+
+    flex: none;
+
+    accent-color: #2667eb;
+}
+
+#auth .text-btn {
+
+    padding: 3px 0;
+
+    border: none;
+
+    background: transparent;
+
+    color: #2667eb;
+
+    font-size: 11px;
+
+    font-weight: 650;
+
+    cursor: pointer;
+}
+
+#auth .text-btn:hover {
+
+    text-decoration: underline;
+}
+
+
+/* ==========================================
+   9. PRIMARY AUTHENTICATION BUTTON
+   ========================================== */
+
+#auth .auth-submit {
+
+    display: block;
+
+    width: 100%;
+
+    height: 42px;
+
+    min-height: 42px;
+
+    padding: 10px 14px;
+
+    margin-top: 3px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background: #142542;
+
+    color: #ffffff;
+
+    font-size: 13px;
+
+    font-weight: 700;
+
+    text-align: center;
+
+    cursor: pointer;
+
+    transition:
+        background 0.15s ease;
+}
+
+#auth .auth-submit:hover {
+
+    background: #203a61;
+}
+
+#auth .auth-submit:disabled {
+
+    opacity: 0.5;
+
+    cursor: not-allowed;
+}
+
+
+/* ==========================================
+   10. AUTHENTICATION FOOTER
+   ========================================== */
+
+#auth .auth-footer {
+
+    width: 100%;
+
+    margin: 22px 0 0;
+
+    padding-top: 18px;
+
+    border-top: 1px solid #e1e7f0;
+
+    text-align: center;
+
+    font-size: 11px;
+
+    color: #718096;
+
+    line-height: 1.6;
+}
+
+#auth .auth-footer button {
+
+    display: inline;
+
+    width: auto;
+
+    font-size: 11px;
+
+    font-weight: 700;
+}
+
+
+/* ==========================================
+   11. RESET PASSWORD INFORMATION
+   ========================================== */
+
+#auth .auth-info {
+
+    margin-top: 18px;
+
+    padding: 12px;
+
+    border-radius: 8px;
+
+    background: #eaf1ff;
+
+    color: #2456ae;
+
+    font-size: 11px;
+
+    line-height: 1.6;
+}
+
+
+/* ==========================================
+   12. ERROR AND SUCCESS MESSAGES
+   ========================================== */
+
+#auth .error {
+
+    margin: 0;
+
+    padding: 9px 11px;
+
+    background: #fff1f2;
+
+    border: 1px solid #fecdd3;
+
+    border-radius: 7px;
+
+    color: #b42336;
+
+    font-size: 11px;
+
+    line-height: 1.5;
+}
+
+#auth .error:empty {
+
+    display: none;
+}
+
+#auth #authStatus {
+
+    margin: 12px 0 0;
+
+    font-size: 11px;
+
+    text-align: center;
+
+    line-height: 1.5;
+}
+
+#auth #authStatus:empty {
+
+    display: none;
+}
+
+
+/* ==========================================
+   13. HIDDEN AUTHENTICATION VIEWS
+   ========================================== */
+
+#auth[hidden],
+#auth [hidden] {
+
+    display: none !important;
+}
+
+
+/* ==========================================
+   14. AUTHENTICATION DARK MODE
+   ========================================== */
+
+body.dark #auth.auth-screen {
+
+    background: #142035;
+}
+
+body.dark #auth .auth-card {
+
+    background: #1c2940;
+
+    border-color: #35425b;
+}
+
+body.dark #auth h1,
+body.dark #auth .brand,
+body.dark #auth form > label,
+body.dark #auth input {
+
+    color: #edf3ff;
+}
+
+body.dark #auth input:not([type="checkbox"]) {
+
+    background: #142035;
+
+    border-color: #35425b;
+}
+
+body.dark #auth .auth-submit {
+
+    background: #315bb0;
+}
+
+body.dark #auth .auth-footer {
+
+    border-color: #35425b;
+}
+
+body.dark #auth .auth-info {
+
+    background: #273b61;
+
+    color: #d5e4ff;
+}
+
+body.dark #auth .error {
+
+    background: #462b37;
+
+    border-color: #784050;
+
+    color: #ffc5ce;
+}
+
+
+/* ==========================================
+   15. RESPONSIVE AUTHENTICATION
+   ========================================== */
+
+@media (max-width: 480px) {
+
+    #auth.auth-screen {
+
+        padding: 16px;
+
+        border-width: 2px;
+    }
+
+    #auth .auth-card {
+
+        width: 100%;
+
+        max-width: 380px;
+
+        padding: 24px;
+    }
+
+    #auth h1 {
+
+        font-size: 25px;
+    }
+
+    #auth .brand {
+
+        font-size: 21px;
+    }
+}
+
+
+/* Allow scrolling when the registration
+   form is taller than the screen. */
+
+@media (max-height: 700px) {
+
+    #auth.auth-screen {
+
+        align-items: flex-start;
+
+        padding-top: 20px;
+
+        padding-bottom: 20px;
+    }
+
+    #auth .auth-card {
+
+        margin: auto;
+    }
+}
