@@ -1,7 +1,5 @@
 package com.studysync.servlet;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,19 +7,12 @@ import java.nio.file.Paths;
 import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
-import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
-/* For different version of Tomcat
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-*/
+import jakarta.servlet.http.HttpSession;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -31,7 +22,7 @@ import okhttp3.FormBody;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonArray;
-import com.studysync.database.DatabaseConnection;
+import com.studysync.dao.AgentLogDAO;
 
 @WebServlet("/api/agent")
 public class AgentServlet extends HttpServlet {
@@ -42,7 +33,9 @@ public class AgentServlet extends HttpServlet {
             "/v1beta/models/gemini-3.5-flash-lite:generateContent?key="
     );
 
-    private static final String APP_URL = "http://localhost:8080/StudySync";
+    private static final String APP_URL = System.getenv("APP_URL") != null
+            ? System.getenv("APP_URL")
+            : "http://localhost:8080/StudySync";
 
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
             .connectTimeout(60, TimeUnit.SECONDS)
@@ -116,10 +109,7 @@ public class AgentServlet extends HttpServlet {
         // 1. Get API Key
         String apiKey;
         try {
-            // For local testing: Retrieve the Gemini API key from an environment variable
-            //apiKey = System.getenv("GEMINI_API_KEY");
-
-            // For deployment: Retrieve the Gemini API key from a configuration file
+            //Retrieve the Gemini API key from a configuration file
             Path keyPath = Paths.get(System.getProperty("user.home"), ".gemini_key");
             apiKey = Files.readString(keyPath, StandardCharsets.UTF_8).trim();
 
@@ -176,6 +166,7 @@ public class AgentServlet extends HttpServlet {
             // Execute the CREATE_MICROTASK tool requested by Gemini
             if (llmResponse.contains("Action: CREATE_MICROTASK")) {
                 String jsonInput = extractTextAfter(llmResponse, "Action Input:");
+                boolean logged = false;
 
                 try {
                     // Parse the tool input returned by Gemini
@@ -202,6 +193,7 @@ public class AgentServlet extends HttpServlet {
                                 : "";
                         
                         logToolCall(userId, "CREATE_MICROTASK", taskJson.toString(), result);
+                        logged = true;
                         // Return the tool result to Gemini as an observation
                         if (!toolResponse.isSuccessful()) {
                             transcript.append("Observation: Tool failed with status ")
@@ -217,6 +209,10 @@ public class AgentServlet extends HttpServlet {
                     }
                 } catch (Exception e) {
                     e.printStackTrace();
+                    if (!logged) {
+                        logToolCall(userId, "CREATE_MICROTASK", jsonInput,
+                                "Error: " + e.toString());
+                    }
                     transcript.append("Observation: Error executing CREATE_MICROTASK.\n");
                 }
             }
@@ -224,11 +220,12 @@ public class AgentServlet extends HttpServlet {
             else if (llmResponse.contains("Action: QUERY_AVAILABILITY")) {
 
                 String jsonInput = extractTextAfter(llmResponse, "Action Input:");
+                boolean logged = false;
 
                 try {
                     JsonObject inputJson = JsonParser.parseString(jsonInput).getAsJsonObject();
                     
-                    // Extract the date, time range, and required duration from Gemini's input
+                    // Extract the date, time range and required duration from Gemini's input
                     String startDate = inputJson.get("startDate").getAsString();
                     String endDate = inputJson.get("endDate").getAsString();
                     String availableFrom = inputJson.get("availableFrom").getAsString();
@@ -261,6 +258,7 @@ public class AgentServlet extends HttpServlet {
                                 : "";
 
                         logToolCall(userId, "QUERY_AVAILABILITY", inputJson.toString(), result);
+                        logged = true;
 
                         // Return the available time blocks to Gemini as an observation
                         if (!toolResponse.isSuccessful()) {
@@ -278,6 +276,10 @@ public class AgentServlet extends HttpServlet {
 
                 } catch (Exception e) {
                     e.printStackTrace();
+                    if (!logged) {
+                        logToolCall(userId, "QUERY_AVAILABILITY", jsonInput,
+                                "Error: " + e.toString());
+                    }
                     transcript.append("Observation: Error executing QUERY_AVAILABILITY.\n");
                 }
             }
@@ -286,6 +288,7 @@ public class AgentServlet extends HttpServlet {
             else if (llmResponse.contains("Action: SCHEDULE_EVENT")) {
 
                 String jsonInput = extractTextAfter(llmResponse, "Action Input:");
+                boolean logged = false;
 
                 try {
                     JsonObject inputJson = JsonParser.parseString(jsonInput).getAsJsonObject();
@@ -325,6 +328,7 @@ public class AgentServlet extends HttpServlet {
                                 : "";
 
                         logToolCall(userId, "SCHEDULE_EVENT", inputJson.toString(), result);
+                        logged = true;
 
                         if (!toolResponse.isSuccessful()) {
                             transcript.append("Observation: Tool failed with status ")
@@ -352,6 +356,10 @@ public class AgentServlet extends HttpServlet {
 
                 } catch (Exception e) {
                     e.printStackTrace();
+                    if (!logged) {
+                        logToolCall(userId, "SCHEDULE_EVENT", jsonInput,
+                                "Error: " + e.toString());
+                    }
                     transcript.append("Observation: Error executing SCHEDULE_EVENT.\n");
                 }
             }
@@ -368,6 +376,8 @@ public class AgentServlet extends HttpServlet {
         
         response.getWriter().write(errorResult.toString());
     }
+
+    private final AgentLogDAO agentLogDAO = new AgentLogDAO();
 
     // Helper: Safely builds the JSON payload and calls OkHttp
     private String callGeminiApi(String prompt, String apiKey) {
@@ -411,19 +421,9 @@ public class AgentServlet extends HttpServlet {
     // Saves the tool call and its result in the database
     private void logToolCall(int userId, String toolName, String input, String output) {
 
-        String sql = "INSERT INTO agent_logs (user_id, tool_name, `input`, `output`) "
-                   + "VALUES (?, ?, ?, ?)";
-
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setInt(1, userId);
-            statement.setString(2, toolName);
-            statement.setString(3, input);
-            statement.setString(4, output);
-
-            statement.executeUpdate();
-
+        try {
+            agentLogDAO.insertLog(userId, toolName, input, output);
+    
         } catch (SQLException e) {
             e.printStackTrace();
         }
