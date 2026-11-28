@@ -1,27 +1,27 @@
 package com.studysync.servlet;
 
 import java.io.IOException;
-import java.io.BufferedReader;
-import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
+import java.sql.SQLException;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.studysync.database.DatabaseConnection;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.Types;
+import java.util.ArrayList;
+import java.util.List;
+import com.studysync.dao.TaskDAO;
+import com.studysync.model.Task;
 
 @WebServlet("/api/tasks/create")
 public class CreateMicroTasksServlet extends HttpServlet {
+
+    // Create a DAO instance to handle database operations
+    private final TaskDAO taskDAO = new TaskDAO();
     
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -40,26 +40,33 @@ public class CreateMicroTasksServlet extends HttpServlet {
         // Retrieve the userId        
         int userId = (Integer) session.getAttribute("userId");
         
-        // Store values for database insertion
         JsonObject jsonObject;
-        JsonArray jsonArray;
 
         // Read the JSON request from the agent
         try {
-            BufferedReader reader = request.getReader();
-            jsonObject = JsonParser.parseReader(reader).getAsJsonObject();
+            jsonObject = JsonParser.parseReader(request.getReader())
+                    .getAsJsonObject();
+        } catch (RuntimeException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.getWriter().write(
+                    "{\"success\": false, \"error\": \"Invalid JSON input\"}");
+            return;
+        }
             
             //Validate the parent task title
             if (!jsonObject.has("parentTitle")
                 || jsonObject.get("parentTitle").isJsonNull()
                 || !jsonObject.get("parentTitle").isJsonPrimitive()
                 || !jsonObject.get("parentTitle").getAsJsonPrimitive().isString()
-                || jsonObject.get("parentTitle").getAsString().trim().isEmpty()) {
+                || jsonObject.get("parentTitle").getAsString().trim().isEmpty()
+                || jsonObject.get("parentTitle").getAsString().trim().length() > 255) {
 
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 response.getWriter().write("{\"success\": false, \"error\": \"Invalid parent task title\"}");
                 return;
             }
+
+            String parentTitle = jsonObject.get("parentTitle").getAsString().trim();
             
             //Validate the subtasks array
             if (!jsonObject.has("subtasks") || jsonObject.get("subtasks").isJsonNull() 
@@ -70,7 +77,7 @@ public class CreateMicroTasksServlet extends HttpServlet {
                 return;
             }
             //Retrieve subtasks array
-            jsonArray = jsonObject.getAsJsonArray("subtasks");
+            JsonArray jsonArray = jsonObject.getAsJsonArray("subtasks");
            
             if (jsonArray.isEmpty()) {
 
@@ -78,118 +85,76 @@ public class CreateMicroTasksServlet extends HttpServlet {
                 response.getWriter().write("{\"success\": false, \"error\": \"No subtasks provided\"}");
                 return;
             }
+
+            // Store validated subtasks as Task objects
+            List<Task> subtasks = new ArrayList<>();
             
             // Validate each subtask before saving
-            for (JsonElement element: jsonArray) {
-                if(!element.isJsonObject()) {
-                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                    response.getWriter().write("{\"success\": false, \"error\": \"Invalid subtask format\"}");
-                    return;
-                }  
-                JsonObject subtask = element.getAsJsonObject();
-                if (!subtask.has("title") || !subtask.has("durationEstimate")
-                    || subtask.get("title").isJsonNull() || subtask.get("durationEstimate").isJsonNull()
-                    || !subtask.get("title").isJsonPrimitive()
-                    || !subtask.get("title").getAsJsonPrimitive().isString()
-                    || subtask.get("title").getAsString().trim().isEmpty()
-                    || !subtask.get("durationEstimate").isJsonPrimitive()
-                    || !subtask.get("durationEstimate").getAsJsonPrimitive().isNumber()
-                    || subtask.get("durationEstimate").getAsInt() <= 0) {
-
-                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                    response.getWriter().write("{\"success\": false, \"error\": \"Invalid subtask data\"}");
-                    return;
-                }
-        } catch (Exception e) {
-            // Handle invalid JSON input
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            response.getWriter().write("{\"success\": false, \"error\": \"Invalid JSON input\"}");
-            return;
-        }
-        
-        // SQL statement used to insert both the parent task and its subtasks
-        String sql = "INSERT INTO tasks (user_id, title, duration_estimate, parent_task_id) VALUES (?, ?, ?, ?)";
-
-        // Initialize database resources so they can be closed in finally
-        Connection connection = null;
-        PreparedStatement statement = null;
-        
-        try {
-            // Open a database connection and prepare the insert statement
-            connection = DatabaseConnection.getConnection();
-            statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-
-            // Retrieve parent title
-            String parentTitle = jsonObject.get("parentTitle").getAsString();
-            
-            statement.setInt(1, userId);
-            statement.setString(2, parentTitle);
-            statement.setNull(3, Types.INTEGER);
-            statement.setNull(4, Types.INTEGER);
-
-            statement.executeUpdate();
-            
-            // Get the ID generated for the parent task
-            int parentTaskId;
-
-            try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
-                if (generatedKeys.next()) {
-                    parentTaskId = generatedKeys.getInt(1);
-                } else {
-                    throw new SQLException("Creating parent task failed, no ID returned.");
-                }
-            }   
-            
-            // Store the generated IDs of all subtasks
-            JsonArray subtaskIDs = new JsonArray(); 
-            // Insert each subtask and link it to the parent task
-            for (JsonElement element : jsonArray) {
-                JsonObject subtask = element.getAsJsonObject();
-                
-                String title = subtask.get("title").getAsString();
-                int durationEstimate = subtask.get("durationEstimate").getAsInt();
-                
-                statement.setInt(1, userId);
-                statement.setString(2, title);
-                statement.setInt(3, durationEstimate);
-                statement.setInt(4, parentTaskId);
-
-                statement.executeUpdate();
-                
-                // Get and store the ID generated for this subtask
-                try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
-                    if (generatedKeys.next()) {
-                        subtaskIDs.add(generatedKeys.getInt(1));
-                    } else {
-                        throw new SQLException("Creating subtask failed, no ID returned.");
-                    }
-                }   
-            }
-            
-            // Build the JSON response containing the IDs of the inserted tasks
-            JsonObject result = new JsonObject();
-            result.addProperty("success", true);
-            result.addProperty("parentTaskId", parentTaskId);
-            result.add("subtaskIds", subtaskIDs);
-
-            response.getWriter().write(result.toString());
-        } catch (Exception e) {
-            // Return an error if a database operation fails
-            e.printStackTrace();
-            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            response.getWriter().write("{\"success\": false, \"error\": \"Database error\"}");
-        } finally {
-            // Close the database resources after the operation finishes
             try {
-                if (statement != null) {
-                    statement.close();
+                for (JsonElement element: jsonArray) {
+                    if(!element.isJsonObject()) {
+                        throw new IllegalArgumentException();
+                    }  
+                    
+                    JsonObject subtask = element.getAsJsonObject();
+                    if (!subtask.has("title") || !subtask.has("durationEstimate")
+                        || subtask.get("title").isJsonNull() || subtask.get("durationEstimate").isJsonNull()
+                        || !subtask.get("title").isJsonPrimitive()
+                        || !subtask.get("title").getAsJsonPrimitive().isString()
+                        || subtask.get("title").getAsString().trim().isEmpty()
+                        || subtask.get("title").getAsString().trim().length() > 255
+                        || !subtask.get("durationEstimate").isJsonPrimitive()
+                        || !subtask.get("durationEstimate").getAsJsonPrimitive().isNumber()) {
+
+                        throw new IllegalArgumentException();
+                    }
+                    // Retrieve the validated subtask details
+                    int durationEstimate = subtask.get("durationEstimate").getAsInt();
+
+                    if (durationEstimate <= 0) {
+                        throw new IllegalArgumentException();
+                    }
+    
+                    String title = subtask.get("title").getAsString().trim();
+    
+                    Task newTask = new Task(
+                            0, userId, title,
+                            null, null, "Pending",
+                            false, durationEstimate, null
+                    );
+    
+                    subtasks.add(newTask);
                 }
-                if (connection != null) {
-                    connection.close();
-                }
-            } catch (SQLException e) {
-                e.printStackTrace();
+            } catch (RuntimeException e) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                response.getWriter().write("{\"success\": false, \"error\": \"Invalid subtask data\"}");
+                return;
             }
-        }
+        
+            try {
+                // Insert the parent and subtasks through the DAO
+                int[] taskIds = taskDAO.insertParentAndSubtasks(
+                        userId, parentTitle, subtasks);
+                
+                // Build the JSON response 
+                JsonObject result = new JsonObject();
+                JsonArray subtaskIDs = new JsonArray();
+                result.addProperty("success", true);
+                result.addProperty("parentTaskId", taskIds[0]);
+
+                for (int i = 1; i < taskIds.length; i++) {
+                    subtaskIDs.add(taskIds[i]);
+                }
+                
+                result.add("subtaskIds", subtaskIDs);
+    
+                response.getWriter().write(result.toString());
+            } catch (SQLException e) {
+                // Return an error if a database operation fails
+                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                response.getWriter().write("{\"success\": false, \"error\": \"Database error\"}");
+                throw new ServletException(
+                        "Database error while creating microtasks.", e);
+            } 
     }
 }
