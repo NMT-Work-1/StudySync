@@ -1,28 +1,28 @@
 package com.studysync.servlet;
 
-import javax.servlet.ServletException;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.LocalDateTime;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import com.studysync.database.DatabaseConnection;
 import java.util.ArrayList;
 import java.util.List;
+import com.studysync.dao.CalendarEventDAO;
 
 
 @WebServlet("/api/calendar/free-time")
 public class QueryAvailabilityServlet extends HttpServlet {
+
+    // Create a DAO instance to handle database operations
+    private final CalendarEventDAO calendarEventDAO = new CalendarEventDAO();
     
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -107,37 +107,11 @@ public class QueryAvailabilityServlet extends HttpServlet {
             return;
         }
         
-        // Retrieve events that overlap with the requested date range
-        String sql = "SELECT start_time, end_time FROM calendar_events "
-                + "WHERE user_id = ? "
-                + "AND start_time < DATE_ADD(?, INTERVAL 1 DAY) "
-                + "AND end_time > ? "
-                + "ORDER BY start_time";
-        
-        // Initialize database resources so they can be closed in finally
-        Connection connection = null;
-        PreparedStatement statement = null;
-        ResultSet resultSet = null;
-        
         try {
-            // Open a database connection and prepare the SQL statement
-            connection = DatabaseConnection.getConnection();
-            statement = connection.prepareStatement(sql);
-            
-            statement.setInt(1, userId);
-            statement.setString(2, endDate);
-            statement.setString(3, startDate);
-            
-            resultSet = statement.executeQuery();
-            List<LocalDateTime[]> busyTimeBlocks = new ArrayList<>();
+            // Retrieve the user's existing calendar events through the DAO
+            List<LocalDateTime[]> busyTimeBlocks = calendarEventDAO.getBusyTimeBlocks(userId, start_date, end_date);
             List<LocalDateTime[]> freeTimeBlocks = new ArrayList<>();
             
-            while (resultSet.next()) {
-                LocalDateTime busyStartTime = resultSet.getTimestamp("start_time").toLocalDateTime();
-                LocalDateTime busyEndTime = resultSet.getTimestamp("end_time").toLocalDateTime();
-
-                busyTimeBlocks.add(new LocalDateTime[]{busyStartTime, busyEndTime});
-            }
             // Calculate available time for each requested day
             for (LocalDate currentDate = start_date; !currentDate.isAfter(end_date); 
                 currentDate = currentDate.plusDays(1)) {
@@ -206,27 +180,11 @@ public class QueryAvailabilityServlet extends HttpServlet {
             response.getWriter().write(json.toString());
             
         } catch (SQLException e) {
-            e.printStackTrace();
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             response.getWriter().write("{\"success\": false, \"error\": \"Database error\"}");
-        } finally {
-            try {
-                if (resultSet != null) {
-                    resultSet.close();
-                }
-
-                if (statement != null) {
-                    statement.close();
-                }
-
-                if (connection != null) {
-                    connection.close();
-                }
-
-            } catch (SQLException e) {
-                e.printStackTrace();
-            }
+            throw new ServletException(
+                    "Database error while checking availability.", e);
         }
-    
+        
     }
 }
