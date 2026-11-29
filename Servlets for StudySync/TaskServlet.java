@@ -15,7 +15,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import com.google.gson.JsonSyntaxException;
 
-@WebServlet("/tasks")
+@WebServlet("/api/tasks")
 public class TaskServlet extends HttpServlet {
 
     private final TaskDAO taskDAO = new TaskDAO();
