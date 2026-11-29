@@ -43,20 +43,28 @@ public class LoginServlet extends HttpServlet {
         }
 
         if (body == null
-                || body.email == null || body.email.trim().isEmpty()
+                || ((body.username == null || body.username.trim().isEmpty())
+                && (body.email == null || body.email.trim().isEmpty()))
                 || body.password == null || body.password.isEmpty()) {
 
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.getWriter().write(
                     gson.toJson(new LoginResponse(
-                            false, "Email and password are required."
+                            false, "Username/email and password are required."
                     ))
             );
             return;
         }
 
         try {
-            User user = userDAO.getUserByEmail(body.email.trim());
+            // Find user by username or email
+            String identifier = body.username != null && !body.username.trim().isEmpty()
+                    ? body.username.trim()
+                    : body.email.trim();
+
+            User user = identifier.contains("@")
+                    ? userDAO.getUserByEmail(identifier)
+                    : userDAO.getUserByUsername(identifier);
 
             if (user == null || !BCrypt.checkpw(
                     body.password, user.getPasswordHash())) {
@@ -64,7 +72,7 @@ public class LoginServlet extends HttpServlet {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.getWriter().write(
                         gson.toJson(new LoginResponse(
-                                false, "Invalid email or password."
+                                false, "Invalid username/email or password."
                         ))
                 );
                 return;
@@ -79,7 +87,9 @@ public class LoginServlet extends HttpServlet {
             session = request.getSession(true);
             session.setMaxInactiveInterval(30 * 60);
             session.setAttribute("userId", user.getUserId());
-            session.setAttribute("csrfToken", CsrfFilter.generateToken());
+            String csrfToken = CsrfFilter.generateToken();
+            session.setAttribute("csrfToken", csrfToken);
+            response.setHeader("X-CSRF-Token", csrfToken);
 
             response.setStatus(HttpServletResponse.SC_OK);
             response.getWriter().write(
@@ -101,6 +111,7 @@ public class LoginServlet extends HttpServlet {
     }
 
     private static class LoginRequest {
+        String username;
         String email;
         String password;
     }
