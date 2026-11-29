@@ -650,6 +650,7 @@ function lockForm(form, callback) {
 // 7. GENERAL REST API REQUEST
 // ======================================================
 
+let csrfToken = null;
 async function requestAPI(
     url,
     method = "GET",
@@ -682,10 +683,27 @@ async function requestAPI(
             options.body = JSON.stringify(body);
         }
 
+        // Attach CSRF token to requests that modify data
+        if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+
+            if (!csrfToken) {
+                throw new Error("CSRF token is missing.");
+            }
+
+            options.headers["X-CSRF-Token"] = csrfToken;
+        }
+
         const response = await fetch(
             url,
             options
         );
+
+        // Save CSRF token returned by the server
+        const newToken = response.headers.get("X-CSRF-Token");
+
+        if (newToken) {
+            csrfToken = newToken;
+        }
 
         if (epoch !== generation) {
             throw new Error("Session changed.");
