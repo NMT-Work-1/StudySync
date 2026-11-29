@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import com.studysync.filter.CsrfFilter;
 
 @WebServlet("/api/logout")
 public class LogoutServlet extends HttpServlet {
@@ -31,7 +32,17 @@ public class LogoutServlet extends HttpServlet {
             return;
         }
 
+        // Invalidate the old session
         session.invalidate();
+
+        // Create a new session with a fresh CSRF token
+        HttpSession newSession = request.getSession(true);
+
+        String csrfToken = CsrfFilter.generateToken();
+
+        newSession.setAttribute("csrfToken", csrfToken);
+
+        response.setHeader("X-CSRF-Token", csrfToken);
 
         response.setStatus(HttpServletResponse.SC_OK);
         response.getWriter().write(
