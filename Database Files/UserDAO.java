@@ -54,4 +54,33 @@ public class UserDAO {
 
         return null;
     }
+
+    // Find a user by username
+    public User getUserByUsername(String username) throws SQLException {
+
+        String sql = "SELECT * FROM users WHERE username = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, username);
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                if (result.next()) {
+
+                    User user = new User();
+
+                    user.setUserId(result.getInt("user_id"));
+                    user.setUsername(result.getString("username"));
+                    user.setEmail(result.getString("email"));
+                    user.setPasswordHash(result.getString("password_hash"));
+
+                    return user;
+                }
+            }
+        }
+
+        return null;
+    }
 }
