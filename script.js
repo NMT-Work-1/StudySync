@@ -222,9 +222,9 @@ const CONFIG = {
 
     notesAPI: false,
 
-    agentAPI: false,
+    agentAPI: true,
 
-    settingsAPI: false,
+    settingsAPI: true,
 
     requireSession: true,
 
@@ -3663,6 +3663,25 @@ async function loadEvents() {
     renderCalendar();
 }
 
+async function loadSettings() {
+
+    if (DEMO) return;
+
+    requireFeature(
+        CONFIG.settingsAPI,
+        "Planning settings"
+    );
+
+    const result = await requestAPI(
+        API.settings
+    );
+
+    state.settings = {
+        start: result.start,
+        end: result.end
+    };
+}
+
 async function loadCalendar() {
 
     const token = ++calendarRequest;
@@ -6927,6 +6946,13 @@ async function refreshWorkspace() {
 
         operations.push(
             loadEvents()
+        );
+    }
+
+    if (CONFIG.settingsAPI) {
+
+        operations.push(
+            loadSettings()
         );
     }
 
