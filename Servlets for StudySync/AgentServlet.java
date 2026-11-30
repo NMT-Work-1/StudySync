@@ -60,9 +60,10 @@ public class AgentServlet extends HttpServlet {
         "Use this to find available time blocks in the user's calendar.\n" +
         "Convert the requested duration into minutes.\n" +
         "Always use requiredMinutes for the duration.\n" +
-        "Use availableFrom and availableUntil to define the daily availability window in HH:mm format.\n" +
+        "The user's daily availability window is automatically retrieved from their saved Settings.\n" +
+        "Do not provide availableFrom or availableUntil.\n" +
         "Action: QUERY_AVAILABILITY\n" +
-        "Action Input: {\"startDate\":\"2026-11-14\",\"endDate\":\"2026-11-14\",\"availableFrom\":\"09:00\",\"availableUntil\":\"21:00\",\"requiredMinutes\":120}\n\n" +
+        "Action Input: {\"startDate\":\"2026-11-14\",\"endDate\":\"2026-11-14\",\"requiredMinutes\":120}\n\n" +
 
         "3. SCHEDULE_EVENT\n" +
         "Use this tool to schedule multiple study sessions in one request.\n" +
@@ -334,18 +335,14 @@ public class AgentServlet extends HttpServlet {
                 try {
                     JsonObject inputJson = JsonParser.parseString(jsonInput).getAsJsonObject();
                     
-                    // Extract the date, time range and required duration from Gemini's input
+                    // Extract the date range and required duration from Gemini's input
                     String startDate = inputJson.get("startDate").getAsString();
                     String endDate = inputJson.get("endDate").getAsString();
-                    String availableFrom = inputJson.get("availableFrom").getAsString();
-                    String availableUntil = inputJson.get("availableUntil").getAsString();
                     String requiredMinutes = inputJson.get("requiredMinutes").getAsString();
                     // Build the availability request using URL query parameters
                     String url = APP_URL + "/api/calendar/free-time"
                         + "?startDate=" + java.net.URLEncoder.encode(startDate, StandardCharsets.UTF_8)
                         + "&endDate=" + java.net.URLEncoder.encode(endDate, StandardCharsets.UTF_8)
-                        + "&availableFrom=" + java.net.URLEncoder.encode(availableFrom, StandardCharsets.UTF_8)
-                        + "&availableUntil=" + java.net.URLEncoder.encode(availableUntil, StandardCharsets.UTF_8)
                         + "&requiredMinutes=" + java.net.URLEncoder.encode(requiredMinutes, StandardCharsets.UTF_8);
 
                     // Forward the user's session cookie and CSRF token
