@@ -11,8 +11,6 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 public class TaskDAO {
@@ -49,6 +47,8 @@ public class TaskDAO {
                         parentTaskId
                     );
 
+                    task.setPriority(result.getString("priority"));
+                    
                     tasks.add(task);
                 }
             }
@@ -61,8 +61,8 @@ public class TaskDAO {
     public int insertTask(Task task) throws SQLException {
         String sql = "INSERT INTO tasks "
                 + "(user_id, title, description, due_date, status, "
-                + "is_immediate, duration_estimate, parent_task_id) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                + "is_immediate, duration_estimate, parent_task_id, priority) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
@@ -77,6 +77,10 @@ public class TaskDAO {
             } else {
                 String dueDate = task.getDueDate().replace("T", " ");
 
+                if (dueDate.length() == 10) {
+                    dueDate += " 00:00:00";
+                }
+                
                 if (dueDate.length() == 16) {
                     dueDate += ":00";
                 }
@@ -98,6 +102,8 @@ public class TaskDAO {
             } else {
                 statement.setInt(8, task.getParentTaskId());
             }
+
+            statement.setString(9, task.getPriority());
 
             statement.executeUpdate();
 
@@ -129,48 +135,112 @@ public class TaskDAO {
         }
     }
     
-    // Update an existing task
-    public boolean updateTask(Task task, int taskId, int userId)
+    // Update only the fields provided in a PATCH request
+    public boolean updateTaskFields(JsonObject updates, int taskId, int userId)
             throws SQLException {
 
-        String sql = "UPDATE tasks SET title = ?, description = ?, "
-                + "due_date = ?, status = ?, is_immediate = ? "
-                + "WHERE task_id = ? AND user_id = ?";
+        List<String> fields = new ArrayList<>();
+        List<Object> values = new ArrayList<>();
+
+        if (updates.has("title")) {
+            fields.add("title = ?");
+            values.add(updates.get("title").getAsString());
+        }
+
+        if (updates.has("description")) {
+            fields.add("description = ?");
+            values.add(updates.get("description").isJsonNull()
+                    ? null : updates.get("description").getAsString());
+        }
+
+        if (updates.has("dueDate")) {
+            fields.add("due_date = ?");
+
+            String dueDate = updates.get("dueDate").isJsonNull()
+                    ? null : updates.get("dueDate").getAsString();
+
+            if (dueDate == null || dueDate.isEmpty()) {
+                values.add(null);
+            } else {
+                dueDate = dueDate.replace("T", " ");
+
+                if (dueDate.length() == 10) {
+                    dueDate += " 00:00:00";
+                } else if (dueDate.length() == 16) {
+                    dueDate += ":00";
+                }
+
+                values.add(Timestamp.valueOf(dueDate));
+            }
+        }
+
+        if (updates.has("status")) {
+            fields.add("status = ?");
+            values.add(updates.get("status").getAsString());
+        }
+        
+        if (updates.has("priority")) {
+            fields.add("priority = ?");
+            values.add(updates.get("priority").getAsString());
+        }
+
+        if (updates.has("isImmediate")) {
+            fields.add("is_immediate = ?");
+            values.add(updates.get("isImmediate").getAsBoolean());
+        }
+
+        if (updates.has("durationEstimate")) {
+            fields.add("duration_estimate = ?");
+            values.add(updates.get("durationEstimate").isJsonNull()
+                    ? null : updates.get("durationEstimate").getAsInt());
+        }
+
+        if (fields.isEmpty()) {
+            return false;
+        }
+
+        String sql = "UPDATE tasks SET " + String.join(", ", fields)
+                + " WHERE task_id = ? AND user_id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(1, task.getTitle());
-            statement.setString(2, task.getDescription());
+            int index = 1;
 
-            if (task.getDueDate() == null || task.getDueDate().isEmpty()) {
-                statement.setNull(3, Types.TIMESTAMP);
-            } else {
-                String dueDate = task.getDueDate().replace("T", " ");
-
-                if (dueDate.length() == 16) {
-                    dueDate += ":00";
-                } else if (dueDate.length() == 10) {
-                    dueDate += " 00:00:00";
+            for (Object value : values) {
+                if (value == null) {
+                    statement.setNull(index++, Types.NULL);
+                } else if (value instanceof String) {
+                    statement.setString(index++, (String) value);
+                } else if (value instanceof Integer) {
+                    statement.setInt(index++, (Integer) value);
+                } else if (value instanceof Boolean) {
+                    statement.setBoolean(index++, (Boolean) value);
+                } else if (value instanceof Timestamp) {
+                    statement.setTimestamp(index++, (Timestamp) value);
                 }
-
-                statement.setTimestamp(3, Timestamp.valueOf(dueDate));
             }
 
-            statement.setString(4, task.getStatus());
-            statement.setBoolean(5, task.isImmediate());
-            statement.setInt(6, taskId);
-            statement.setInt(7, userId);
+            statement.setInt(index++, taskId);
+            statement.setInt(index, userId);
 
             return statement.executeUpdate() == 1;
         }
     }
 
-    // Delete a task and its associated microtasks if it is a parent task
+    // Delete a task and its associated microtasks and calendar events
     public boolean deleteTask(int taskId, int userId) throws SQLException {
 
         String checkSql = "SELECT parent_task_id FROM tasks "
                 + "WHERE task_id = ? AND user_id = ? FOR UPDATE";
+
+        String deleteSubtaskEventsSql =
+                "DELETE FROM calendar_events WHERE user_id = ? "
+                + "AND task_id IN (SELECT task_id FROM tasks "
+                + "WHERE parent_task_id = ?)";
+
+        String deleteEventsSql =
+                "DELETE FROM calendar_events WHERE task_id = ? AND user_id = ?";
 
         String deleteSubtasksSql = "DELETE FROM tasks "
                 + "WHERE parent_task_id = ? AND user_id = ?";
@@ -203,7 +273,27 @@ public class TaskDAO {
                     }
                 }
 
-                // If it is a parent task, delete its microtasks first
+                // If deleting a parent, delete its subtasks' calendar events
+                if (parentTaskId == null) {
+                    try (PreparedStatement statement =
+                            connection.prepareStatement(deleteSubtaskEventsSql)) {
+
+                        statement.setInt(1, userId);
+                        statement.setInt(2, taskId);
+                        statement.executeUpdate();
+                    }
+                }
+
+                // Delete calendar events linked to the selected task
+                try (PreparedStatement statement =
+                        connection.prepareStatement(deleteEventsSql)) {
+
+                    statement.setInt(1, taskId);
+                    statement.setInt(2, userId);
+                    statement.executeUpdate();
+                }
+                
+                // If it is a parent task, delete its microtasks
                 if (parentTaskId == null) {
                     try (PreparedStatement statement =
                             connection.prepareStatement(deleteSubtasksSql)) {
