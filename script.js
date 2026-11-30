@@ -200,7 +200,7 @@ const API = {
     events: "api/calendar",
     notes: "api/notes",
 
-    chat: "api/agent/messages",
+    chat: "api/agent",
     approval: "api/agent/approvals",
 
     settings: "api/settings"
@@ -218,7 +218,7 @@ const CONFIG = {
 
     microtaskAPI: false,
 
-    calendarAPI: false,
+    calendarAPI: true,
 
     notesAPI: false,
 
