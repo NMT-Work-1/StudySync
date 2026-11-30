@@ -16,6 +16,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import com.studysync.dao.CalendarEventDAO;
+import com.studysync.dao.UserDAO;
+import com.studysync.model.User;
 
 
 @WebServlet("/api/calendar/free-time")
@@ -23,6 +25,7 @@ public class QueryAvailabilityServlet extends HttpServlet {
 
     // Create a DAO instance to handle database operations
     private final CalendarEventDAO calendarEventDAO = new CalendarEventDAO();
+    private final UserDAO userDAO = new UserDAO();
     
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -43,13 +46,10 @@ public class QueryAvailabilityServlet extends HttpServlet {
  
         String startDate = request.getParameter("startDate");
         String endDate = request.getParameter("endDate");
-        String availableFrom = request.getParameter("availableFrom");
-        String availableUntil = request.getParameter("availableUntil");
         String requiredMinutesParam = request.getParameter("requiredMinutes");
         
         // Check that all required parameters were provided
-        if (startDate == null || endDate == null || requiredMinutesParam == null
-                || availableFrom == null || availableUntil == null) {
+        if (startDate == null || endDate == null || requiredMinutesParam == null) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.getWriter().write("{\"success\": false, \"error\": \"Missing required parameters\"}");
             return;
@@ -88,26 +88,12 @@ public class QueryAvailabilityServlet extends HttpServlet {
             return;
         }
         
-        LocalTime availableStartTime;
-        LocalTime availableEndTime;
-        // Validate the availability window
         try {
-            availableStartTime = LocalTime.parse(availableFrom);
-            availableEndTime = LocalTime.parse(availableUntil);
-
-            if (!availableStartTime.isBefore(availableEndTime)) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                response.getWriter().write("{\"success\": false, \"error\": \"Invalid availability window\"}");
-                return;
-            }
-
-        } catch (DateTimeParseException e) {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            response.getWriter().write("{\"success\": false, \"error\": \"Invalid time format. Use HH:mm\"}");
-            return;
-        }
-        
-        try {
+            // Retrieve the user's saved study window
+            User user = userDAO.getUserById(userId);
+            LocalTime availableStartTime = LocalTime.parse(user.getStudyStartTime());
+            LocalTime availableEndTime = LocalTime.parse(user.getStudyEndTime());
+            
             // Retrieve the user's existing calendar events through the DAO
             List<LocalDateTime[]> busyTimeBlocks = calendarEventDAO.getBusyTimeBlocks(userId, start_date, end_date);
             List<LocalDateTime[]> freeTimeBlocks = new ArrayList<>();
