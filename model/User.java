@@ -6,6 +6,8 @@ public class User {
     private String username;
     private String email;
     private String passwordHash;
+    private String studyStartTime;
+    private String studyEndTime;
 
     public User() {
     }
@@ -47,5 +49,21 @@ public class User {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public String getStudyStartTime() {
+        return studyStartTime;
+    }
+
+    public void setStudyStartTime(String studyStartTime) {
+        this.studyStartTime = studyStartTime;
+    }
+
+    public String getStudyEndTime() {
+        return studyEndTime;
+    }
+
+    public void setStudyEndTime(String studyEndTime) {
+        this.studyEndTime = studyEndTime;
     }
 }
