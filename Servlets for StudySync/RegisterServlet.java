@@ -63,11 +63,11 @@ public class RegisterServlet extends HttpServlet {
             return;
         }
 
-        if (body.password.length() < 8) {
+        if (body.password.length() < 15) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.getWriter().write(
                     gson.toJson(new RegisterResponse(
-                            false, "Password must be at least 8 characters."
+                            false, "Password must be at least 15 characters."
                     ))
             );
             return;
