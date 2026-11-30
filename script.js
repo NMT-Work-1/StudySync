@@ -214,7 +214,7 @@ const CONFIG = {
 
     // Existing task GET and POST are retained.
 
-    taskMutations: false,
+    taskMutations: true,
 
     microtaskAPI: false,
 
@@ -816,14 +816,13 @@ function normalizeMicrotask(item) {
 
 function normalizeTask(task) {
 
-    const due =
-        task.due ?? task.dueDate ?? "";
+    const due = String(
+        task.due ?? task.dueDate ?? ""
+    ).slice(0, 10);
 
-    const hours = Number(
-        task.hours
-        ?? task.estimatedHours
-        ?? 1
-    );
+    const hours = task.durationEstimate != null
+        ? Number(task.durationEstimate) / 60
+        : Number(task.hours ?? task.estimatedHours ?? 1);
 
     const microtasks =
         task.microtasks
@@ -911,7 +910,9 @@ function createTaskInDatabase(task) {
 
             due: task.due,
 
-            hours: task.hours
+            hours: task.hours,
+
+            priority: task.priority
         }
     );
 }
@@ -3327,7 +3328,7 @@ function bindTaskManagement() {
 
                                 ? "Demo task saved."
 
-                                : "Task saved to PostgreSQL!"
+                                : "Task added successfully"
                         );
 
                     } catch (error) {
