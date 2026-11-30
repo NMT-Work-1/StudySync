@@ -18,6 +18,7 @@ import okhttp3.Response;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonArray;
@@ -48,6 +49,8 @@ public class AgentServlet extends HttpServlet {
     private static final String SYSTEM_INSTRUCTIONS = 
         "You are the StudySync task management agent.\n" +
         "Your job is to help users manage their study goals, find free time, and schedule tasks.\n\n" +
+        "Today's date is " + LocalDate.now() + ".\n" +
+        "Never schedule events in the past. Always interpret relative dates using today's date.\n\n" +
 
         "You have three available tools:\n\n" +
 
