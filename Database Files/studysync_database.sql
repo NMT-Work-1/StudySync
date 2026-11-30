@@ -24,6 +24,7 @@ create table tasks (
 	is_immediate boolean not null default false,
 	duration_estimate int null,
 	parent_task_id int null,
+	priority varchar(10) not null default 'Medium',
 
 	-- Links each task to the user who created it
 	foreign key (user_id) references users(user_id),
