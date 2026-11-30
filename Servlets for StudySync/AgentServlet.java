@@ -1,9 +1,6 @@
 package com.studysync.servlet;
 
 import java.sql.SQLException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
@@ -18,11 +15,16 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
-import okhttp3.FormBody;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonArray;
 import com.studysync.dao.AgentLogDAO;
+import com.studysync.dao.AgentMessageDAO;
+import java.util.List;
+import java.util.Map;
 
 @WebServlet("/api/agent")
 public class AgentServlet extends HttpServlet {
@@ -63,21 +65,95 @@ public class AgentServlet extends HttpServlet {
         "Action Input: {\"startDate\":\"2026-11-14\",\"endDate\":\"2026-11-14\",\"availableFrom\":\"09:00\",\"availableUntil\":\"21:00\",\"requiredMinutes\":120}\n\n" +
 
         "3. SCHEDULE_EVENT\n" +
-        "Use this to schedule an event in the user's calendar.\n" +
-        "Required fields: title, startTime, and endTime.\n" +
-        "Optional field: taskId. Include it only when an existing task ID is known.\n" +
-        "Use the date-time format YYYY-MM-DDTHH:mm:ss.\n" +
-        "After receiving a successful scheduling result, provide a Final Answer. Do not schedule the same event again.\n\n" +
-
+        "Use this tool to schedule multiple study sessions in one request.\n" +
+        "Action: SCHEDULE_EVENT\n" +
+        "Action Input: {\"events\":[...]}\n" +
+        "Include an events array containing all sessions to schedule.\n" +
+        "Each event requires title, startTime, and endTime.\n" +
+        "Include taskId only when an existing task ID is known.\n" +
+        "Use date-time format YYYY-MM-DDTHH:mm:ss.\n" +
+        "Make one SCHEDULE_EVENT call for the entire approved schedule.\n" +
+        "After successful scheduling, provide a Final Answer. Do not schedule again.\n\n" +
+    
         "Choose the appropriate tool based on the user's request.\n" +
         "Return only one Action or one Final Answer per response.\n" +
         "Use the results from previous tool calls when deciding what to do next.\n" +
-        "When a user asks to break down a goal, find available time, and schedule it, create the subtasks first, check calendar availability, and then schedule the study session.\n" +
+        "When a user asks to break down a goal, find available time, and schedule it, " +
+        "create all subtasks in one call, check calendar availability in one call, " +
+        "and schedule all approved sessions in one batch call.\n" +
         "Use actual task IDs and available time blocks returned by the tools. Do not invent values.\n" +
+        "Call CREATE_MICROTASK only once per user goal, with all subtasks included.\n" +
+        "Call QUERY_AVAILABILITY after creating the subtasks and query again only if scheduling returns a conflict.\n" +
+        "Call SCHEDULE_EVENT once, including all approved sessions in the events array.\n" +
+        "If scheduling returns a conflict, query availability again and propose a revised schedule. " +
+        "Do not claim that unscheduled events were saved.\n" +
+        "Do not repeat successful tool calls or actions.\n" +
         "If a tool fails, explain the issue instead of claiming the action succeeded.\n" +
-        "Do not repeat successful actions.\n" +
         "When finished, use: Final Answer: [message to the user]\n";
 
+    // Retrieve conversation history
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+
+        // Check if the user is logged in
+        HttpSession session = request.getSession(false);
+
+        if (session == null || session.getAttribute("userId") == null) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.getWriter().write(
+                    "{\"success\": false, \"error\": \"User not logged in\"}"
+            );
+            return;
+        }
+
+        // Retrieve userId
+        int userId = (Integer) session.getAttribute("userId");
+
+        try {
+            // Get the user's saved messages
+            List<Map<String, Object>> messages =
+                    agentMessageDAO.getMessages(userId);
+
+            JsonArray messageArray = new JsonArray();
+
+            // Convert messages into JSON
+            for (Map<String, Object> message : messages) {
+
+                JsonObject messageObject = new JsonObject();
+
+                messageObject.addProperty(
+                        "role", (String) message.get("role")
+                );
+
+                messageObject.addProperty(
+                        "content", (String) message.get("content")
+                );
+
+                messageObject.addProperty(
+                        "createdAt", String.valueOf(message.get("createdAt"))
+                );
+
+                messageArray.add(messageObject);
+            }
+
+            JsonObject result = new JsonObject();
+            result.addProperty("success", true);
+            result.add("messages", messageArray);
+
+            response.getWriter().write(result.toString());
+
+        } catch (SQLException e) {
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            response.getWriter().write(
+                    "{\"success\": false, \"error\": \"Could not retrieve messages\"}"
+            );
+        }
+    }
+    
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -96,12 +172,29 @@ public class AgentServlet extends HttpServlet {
         // Retrieve userId
         int userId = (Integer) session.getAttribute("userId");
         
-        String userRequest = request.getParameter("goal");
+        // Read the user's message from the JSON request
+        JsonObject requestData =
+            JsonParser.parseReader(request.getReader()).getAsJsonObject();
+
+        String userRequest = requestData.has("message")
+                ? requestData.get("message").getAsString()
+                : null;
     
         if (userRequest == null || userRequest.trim().isEmpty()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.getWriter().write(
                     "{\"success\": false, \"error\": \"Goal is required\"}"
+            );
+            return;
+        }
+
+        // Save the user's message
+        try {
+            agentMessageDAO.saveMessage(userId, "user", userRequest);
+        } catch (SQLException e) {
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            response.getWriter().write(
+                    "{\"success\": false, \"error\": \"Could not save message\"}"
             );
             return;
         }
@@ -129,7 +222,7 @@ public class AgentServlet extends HttpServlet {
         StringBuilder transcript = new StringBuilder();
         transcript.append(SYSTEM_INSTRUCTIONS).append("\nUser Request: ").append(userRequest).append("\n");
 
-        int maxSteps = 4;
+        int maxSteps = 6;
         int currentStep = 0;
         
         System.out.println("========== STARTING REACT LOOP ==========");
@@ -155,6 +248,17 @@ public class AgentServlet extends HttpServlet {
             if (llmResponse.contains("Final Answer:")) {
                 String finalAnswer = extractTextAfter(llmResponse, "Final Answer:");
 
+                // Save the agent's response
+                try {
+                    agentMessageDAO.saveMessage(userId, "assistant", finalAnswer);
+                } catch (SQLException e) {
+                    response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                    response.getWriter().write(
+                            "{\"success\": false, \"error\": \"Could not save agent response\"}"
+                    );
+                    return;
+                }
+
                 JsonObject finalResult = new JsonObject();
                 finalResult.addProperty("success", true);
                 finalResult.addProperty("message", finalAnswer);
@@ -176,8 +280,9 @@ public class AgentServlet extends HttpServlet {
                             taskJson.toString(),
                             MediaType.get("application/json; charset=utf-8")
                     );
-                    // Forward the user's session cookie to maintain authentication
+                    // Forward the user's session cookie and CSRF token to maintain authentication
                     String cookie = request.getHeader("Cookie");
+                    String csrfToken = request.getHeader("X-CSRF-Token");
 
                     Request.Builder toolRequest = new Request.Builder()
                             .url(APP_URL + "/api/tasks/create")
@@ -186,6 +291,10 @@ public class AgentServlet extends HttpServlet {
                     if (cookie != null) {
                         toolRequest.addHeader("Cookie", cookie);
                     }
+                    if (csrfToken != null) {
+                        toolRequest.addHeader("X-CSRF-Token", csrfToken);
+                    }
+                    
                     // Execute the tool request and record its input and result in the database
                     try (Response toolResponse = CLIENT.newCall(toolRequest.build()).execute()) {
                         String result = toolResponse.body() != null
@@ -239,8 +348,9 @@ public class AgentServlet extends HttpServlet {
                         + "&availableUntil=" + java.net.URLEncoder.encode(availableUntil, StandardCharsets.UTF_8)
                         + "&requiredMinutes=" + java.net.URLEncoder.encode(requiredMinutes, StandardCharsets.UTF_8);
 
-                    // Forward the user's session cookie to maintain authentication
+                    // Forward the user's session cookie and CSRF token
                     String cookie = request.getHeader("Cookie");
+                    String csrfToken = request.getHeader("X-CSRF-Token");
 
                     Request.Builder toolRequest = new Request.Builder()
                             .url(url)
@@ -248,6 +358,9 @@ public class AgentServlet extends HttpServlet {
 
                     if (cookie != null) {
                         toolRequest.addHeader("Cookie", cookie);
+                    }
+                    if (csrfToken != null) {
+                        toolRequest.addHeader("X-CSRF-Token", csrfToken);
                     }
 
                     // Execute the availability request and record the tool call and result
@@ -294,63 +407,74 @@ public class AgentServlet extends HttpServlet {
                     JsonObject inputJson = JsonParser.parseString(jsonInput).getAsJsonObject();
                     System.out.println("SCHEDULE_EVENT INPUT: " + inputJson);
 
-                    // Build the form request using the event details
-                    RequestBody body = new FormBody.Builder()
-                        .add("title", inputJson.get("title").getAsString())
-                        .add("startTime", inputJson.get("startTime").getAsString())
-                        .add("endTime", inputJson.get("endTime").getAsString())
-                        .build();
-                    // Include the task ID only when it is provided
-                    if (inputJson.has("taskId") && !inputJson.get("taskId").isJsonNull()) {
-                    body = new FormBody.Builder()
-                            .add("title", inputJson.get("title").getAsString())
-                            .add("startTime", inputJson.get("startTime").getAsString())
-                            .add("endTime", inputJson.get("endTime").getAsString())
-                            .add("taskId", inputJson.get("taskId").getAsString())
-                            .build();
-                    }
-                    // Forward the user's session cookie to maintain authentication
+                    // Build the JSON request body
+                    RequestBody body = RequestBody.create(
+                            inputJson.toString(),
+                            MediaType.get("application/json; charset=utf-8")
+                    );
+                    
+                    // Forward the user's session cookie and CSRF token
                     String cookie = request.getHeader("Cookie");
+                    String csrfToken = request.getHeader("X-CSRF-Token");
 
                     Request.Builder toolRequest = new Request.Builder()
-                            .url(APP_URL + "/api/calendar/book")
+                            .url(APP_URL + "/api/calendar/book-batch")
                             .post(body);
 
                     if (cookie != null) {
                         toolRequest.addHeader("Cookie", cookie);
                     }
+                    if (csrfToken != null) {
+                        toolRequest.addHeader("X-CSRF-Token", csrfToken);
+                    }
 
-                    // Execute the scheduling request and record the tool call and result
-                    try (Response toolResponse = CLIENT.newCall(toolRequest.build()).execute()) {
+                    // Execute the batch scheduling request
+                    try (Response toolResponse =
+                            CLIENT.newCall(toolRequest.build()).execute()) {
 
                         String result = toolResponse.body() != null
                                 ? toolResponse.body().string()
                                 : "";
 
-                        logToolCall(userId, "SCHEDULE_EVENT", inputJson.toString(), result);
+                        // Record the tool call and result
+                        logToolCall(
+                                userId,
+                                "SCHEDULE_EVENT",
+                                inputJson.toString(),
+                                result
+                        );
+
                         logged = true;
 
-                        if (!toolResponse.isSuccessful()) {
-                            transcript.append("Observation: Tool failed with status ")
-                                      .append(toolResponse.code())
-                                      .append(". Response: ")
-                                      .append(result)
-                                      .append("\n");
-                        } else {
-                        
-                            JsonObject toolResult = JsonParser.parseString(result).getAsJsonObject();
-                            // Tell Gemini whether scheduling succeeded so it can respond appropriately
-                            if (toolResult.has("success") && toolResult.get("success").getAsBoolean()) {
-                                transcript.append("Observation: ")
-                                        .append(result)
-                                        .append("\n")
-                                        .append("The scheduling action succeeded. Do not schedule this event again. ")
-                                        .append("Provide a Final Answer now.\n");
-                            } else {
-                                transcript.append("Observation: ")
-                                        .append(result)
-                                        .append("\n");
+                        // Give Gemini the scheduling result
+                        transcript.append("Observation: Tool returned status ")
+                                .append(toolResponse.code())
+                                .append(". Response: ")
+                                .append(result)
+                                .append("\n");
+
+                        if (toolResponse.isSuccessful()) {
+
+                            JsonObject toolResult =
+                                    JsonParser.parseString(result).getAsJsonObject();
+
+                            if (toolResult.has("success")
+                                    && toolResult.get("success").getAsBoolean()) {
+
+                                transcript.append(
+                                        "All events were scheduled successfully. "
+                                        + "Do not schedule them again. "
+                                        + "Provide a Final Answer now.\n"
+                                );
                             }
+
+                        } else if (toolResponse.code() == 409) {
+
+                            transcript.append(
+                                    "Scheduling conflict detected. "
+                                    + "Do not repeat the same schedule. "
+                                    + "Use QUERY_AVAILABILITY to find another time.\n"
+                            );
                         }
                     }
 
@@ -374,10 +498,12 @@ public class AgentServlet extends HttpServlet {
         errorResult.addProperty("success", false);
         errorResult.addProperty("error", "Agent reached max steps without a Final Answer.");
         
+        response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         response.getWriter().write(errorResult.toString());
     }
 
     private final AgentLogDAO agentLogDAO = new AgentLogDAO();
+    private final AgentMessageDAO agentMessageDAO = new AgentMessageDAO();
 
     // Helper: Safely builds the JSON payload and calls OkHttp
     private String callGeminiApi(String prompt, String apiKey) {
