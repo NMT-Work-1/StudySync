@@ -63,6 +63,19 @@ create table agent_logs (
     index idx_agent_logs_created (created_at)
 );
 
+-- Stores user and AI agent conversation history
+create table agent_messages (
+    message_id int auto_increment primary key,
+    user_id int not null,
+    role varchar(20) not null,
+    content text not null,
+    created_at timestamp default CURRENT_TIMESTAMP(),
+
+    foreign key (user_id)
+        references users(user_id)
+        on delete cascade 
+);
+
 -- stores calendar events scheduled by users
 create table calendar_events (
 	event_id int primary key auto_increment,
