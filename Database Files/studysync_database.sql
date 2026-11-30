@@ -10,7 +10,9 @@ create table users (
 	user_id int primary key auto_increment,
 	username varchar(50) not null unique, 
 	email varchar(100) not null unique,
-	password_hash varchar(255) not null
+	password_hash varchar(255) not null,
+	study_start_time time default '09:00:00',
+	study_end_time time default '21:00:00'
 );
 
 -- Store tasks created by users
