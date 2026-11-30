@@ -1,20 +1,24 @@
 package com.studysync.dao;
 
 import com.studysync.database.DatabaseConnection;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 
 public class CalendarEventDAO {
 
-    // Save a calendar event
+    // Save a single calendar event
     public boolean insertEvent(int userId, Integer taskId, String title,
                                Timestamp startTime, Timestamp endTime)
             throws SQLException {
@@ -60,33 +64,151 @@ public class CalendarEventDAO {
         }
     }
 
-    // Retrieve calendar events for a user
-    public List<String> getEventsByUserId(int userId) throws SQLException {
-        List<String> events = new ArrayList<>();
+    // Save multiple calendar events in one transaction
+    public boolean insertEvents(int userId, List<Map<String, Object>> events)
+            throws SQLException {
 
-        String sql = "SELECT title, start_time, end_time "
-                + "FROM calendar_events WHERE user_id = ? "
-                + "ORDER BY start_time";
+        if (events == null || events.isEmpty()) {
+            return false;
+        }
 
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        String sql = "INSERT INTO calendar_events "
+                + "(user_id, task_id, title, start_time, end_time) "
+                + "VALUES (?, ?, ?, ?, ?)";
 
-            statement.setInt(1, userId);
+        Connection connection = null;
+        PreparedStatement statement = null;
 
-            try (ResultSet result = statement.executeQuery()) {
-                while (result.next()) {
-                    String event = result.getString("title")
-                            + " | " + result.getTimestamp("start_time")
-                            + " | " + result.getTimestamp("end_time");
+        try {
+            connection = DatabaseConnection.getConnection();
+            connection.setAutoCommit(false);
 
-                    events.add(event);
+            statement = connection.prepareStatement(sql);
+
+            try {
+                // Check proposed events against existing events
+                for (Map<String, Object> event : events) {
+
+                    Timestamp startTime = (Timestamp) event.get("startTime");
+                    Timestamp endTime = (Timestamp) event.get("endTime");
+
+                    if (hasEventConflict(
+                            connection, userId, startTime, endTime)) {
+
+                        connection.rollback();
+                        return false;
+                    }
+                }
+
+                // Check proposed events against one another
+                for (int i = 0; i < events.size(); i++) {
+
+                    Timestamp firstStart =
+                            (Timestamp) events.get(i).get("startTime");
+
+                    Timestamp firstEnd =
+                            (Timestamp) events.get(i).get("endTime");
+
+                    for (int j = i + 1; j < events.size(); j++) {
+
+                        Timestamp secondStart =
+                                (Timestamp) events.get(j).get("startTime");
+
+                        Timestamp secondEnd =
+                                (Timestamp) events.get(j).get("endTime");
+
+                        if (firstStart.before(secondEnd)
+                                && firstEnd.after(secondStart)) {
+
+                            connection.rollback();
+                            return false;
+                        }
+                    }
+                }
+
+                // Prepare all events for batch insertion
+                for (Map<String, Object> event : events) {
+
+                    statement.setInt(1, userId);
+
+                    Integer taskId = (Integer) event.get("taskId");
+
+                    if (taskId == null) {
+                        statement.setNull(2, Types.INTEGER);
+                    } else {
+                        statement.setInt(2, taskId);
+                    }
+
+                    statement.setString(3, (String) event.get("title"));
+                    statement.setTimestamp(
+                            4, (Timestamp) event.get("startTime"));
+                    statement.setTimestamp(
+                            5, (Timestamp) event.get("endTime"));
+
+                    statement.addBatch();
+                }
+
+                // Execute and verify the batch
+                int[] results = statement.executeBatch();
+
+                if (results.length != events.size()) {
+                    throw new SQLException("Not all events were inserted.");
+                }
+
+                for (int result : results) {
+                    if (result == Statement.EXECUTE_FAILED) {
+                        throw new SQLException(
+                                "An event could not be inserted.");
+                    }
+                }
+
+                connection.commit();
+                return true;
+
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            }
+
+        } catch (SQLException e) {
+            throw e;
+
+        } finally {
+            try {
+                if (statement != null) {
+                    statement.close();
+                }
+            } finally {
+                if (connection != null) {
+                    connection.close();
                 }
             }
         }
-
-        return events;
     }
-    
+
+    // Check whether an event overlaps an existing calendar event
+    private boolean hasEventConflict(Connection connection, int userId,
+                                     Timestamp startTime, Timestamp endTime)
+            throws SQLException {
+
+        String sql = "SELECT 1 FROM calendar_events "
+                + "WHERE user_id = ? "
+                + "AND start_time < ? "
+                + "AND end_time > ? "
+                + "LIMIT 1";
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, userId);
+            statement.setTimestamp(2, endTime);
+            statement.setTimestamp(3, startTime);
+
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
+
     // Check whether a task belongs to a user
     public boolean taskBelongsToUser(int taskId, int userId)
             throws SQLException {
@@ -94,43 +216,18 @@ public class CalendarEventDAO {
         String sql = "SELECT task_id FROM tasks "
                 + "WHERE task_id = ? AND user_id = ?";
 
-        Connection connection = null;
-        PreparedStatement statement = null;
-        ResultSet result = null;
-
-        try {
-            connection = DatabaseConnection.getConnection();
-            statement = connection.prepareStatement(sql);
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, taskId);
             statement.setInt(2, userId);
 
-            result = statement.executeQuery();
-
-            return result.next();
-
-        } catch (SQLException e) {
-            throw e;
-
-        } finally {
-            try {
-                if (result != null) {
-                    result.close();
-                }
-            } finally {
-                try {
-                    if (statement != null) {
-                        statement.close();
-                    }
-                } finally {
-                    if (connection != null) {
-                        connection.close();
-                    }
-                }
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
             }
         }
     }
-    
+
     // Retrieve events that overlap with the requested date range
     public List<LocalDateTime[]> getBusyTimeBlocks(
             int userId, LocalDate startDate, LocalDate endDate)
@@ -144,13 +241,8 @@ public class CalendarEventDAO {
                 + "AND end_time > ? "
                 + "ORDER BY start_time";
 
-        Connection connection = null;
-        PreparedStatement statement = null;
-        ResultSet result = null;
-
-        try {
-            connection = DatabaseConnection.getConnection();
-            statement = connection.prepareStatement(sql);
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, userId);
 
@@ -162,35 +254,67 @@ public class CalendarEventDAO {
             statement.setTimestamp(
                     3, Timestamp.valueOf(startDate.atStartOfDay()));
 
-            result = statement.executeQuery();
+            try (ResultSet result = statement.executeQuery()) {
 
-            while (result.next()) {
-                LocalDateTime busyStart = result.getTimestamp("start_time")
-                        .toLocalDateTime();
+                while (result.next()) {
 
-                LocalDateTime busyEnd = result.getTimestamp("end_time")
-                        .toLocalDateTime();
+                    LocalDateTime busyStart = result.getTimestamp("start_time")
+                            .toLocalDateTime();
 
-                busyTimeBlocks.add(new LocalDateTime[]{busyStart, busyEnd});
-            }
+                    LocalDateTime busyEnd = result.getTimestamp("end_time")
+                            .toLocalDateTime();
 
-        } catch (SQLException e) {
-            throw e;
-
-        } finally {
-            if (result != null) {
-                result.close();
-            }
-
-            if (statement != null) {
-                statement.close();
-            }
-
-            if (connection != null) {
-                connection.close();
+                    busyTimeBlocks.add(
+                            new LocalDateTime[]{busyStart, busyEnd});
+                }
             }
         }
 
         return busyTimeBlocks;
     }
+    
+    
+    // Retrieve structured calendar events for a user
+    public List<Map<String, Object>> getCalendarEventsByUserId(int userId)
+            throws SQLException {
+
+        List<Map<String, Object>> events = new ArrayList<>();
+
+        String sql = "SELECT event_id, task_id, title, start_time, end_time "
+                   + "FROM calendar_events "
+                   + "WHERE user_id = ? "
+                   + "ORDER BY start_time";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, userId);
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                while (result.next()) {
+
+                    Map<String, Object> event = new HashMap<>();
+
+                    event.put("eventId", result.getInt("event_id"));
+
+                    int taskId = result.getInt("task_id");
+
+                    event.put(
+                            "taskId",
+                            result.wasNull() ? null : taskId
+                    );
+
+                    event.put("title", result.getString("title"));
+                    event.put("startTime", result.getTimestamp("start_time"));
+                    event.put("endTime", result.getTimestamp("end_time"));
+
+                    events.add(event);
+                }
+            }
+        }
+
+        return events;
+    }
+
 }
