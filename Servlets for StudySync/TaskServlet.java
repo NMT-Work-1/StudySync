@@ -13,9 +13,11 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 
-@WebServlet("/api/tasks")
+@WebServlet("/api/tasks/*")
 public class TaskServlet extends HttpServlet {
 
     private final TaskDAO taskDAO = new TaskDAO();
@@ -76,10 +78,25 @@ public class TaskServlet extends HttpServlet {
 
         try (BufferedReader reader = request.getReader()) {
 
-            Task task = gson.fromJson(reader, Task.class);
+            JsonObject taskJson = JsonParser.parseReader(reader).getAsJsonObject();
 
-            if (task == null || task.getTitle() == null
-                    || task.getTitle().trim().isEmpty()) {
+            String title = taskJson.has("title")
+                    ? taskJson.get("title").getAsString()
+                    : null;
+
+            String dueDate = taskJson.has("due")
+                    ? taskJson.get("due").getAsString()
+                    : null;
+
+            Integer durationEstimate = taskJson.has("hours")
+                    ? taskJson.get("hours").getAsInt() * 60
+                    : null;
+            
+            String priority = taskJson.has("priority")
+                    ? taskJson.get("priority").getAsString()
+                    : "Medium";
+
+            if (title == null || title.trim().isEmpty()) {
 
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 response.getWriter().write(
@@ -90,15 +107,17 @@ public class TaskServlet extends HttpServlet {
             Task newTask = new Task(
                     0,
                     userId,
-                    task.getTitle().trim(),
-                    task.getDescription(),
-                    task.getDueDate(),
-                    task.getStatus(),
-                    task.isImmediate(),
+                    title.trim(),
                     null,
+                    dueDate,
+                    "Pending",
+                    false,
+                    durationEstimate,
                     null
             );
 
+            newTask.setPriority(priority);
+            
             int taskId = taskDAO.insertTask(newTask);
 
             if (taskId != -1) {
@@ -123,8 +142,7 @@ public class TaskServlet extends HttpServlet {
     }
 
     // Update a task
-    @Override
-    protected void doPut(HttpServletRequest request, HttpServletResponse response)
+    protected void doPatch(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
         response.setContentType("application/json");
@@ -137,7 +155,10 @@ public class TaskServlet extends HttpServlet {
         }
 
         try {
-            String id = request.getParameter("id");
+            String pathInfo = request.getPathInfo();
+            String id = (pathInfo != null && pathInfo.startsWith("/"))
+                    ? pathInfo.substring(1)
+                    : null;
 
             if (id == null || id.trim().isEmpty()) {
                 response.sendError(HttpServletResponse.SC_BAD_REQUEST,
@@ -155,19 +176,36 @@ public class TaskServlet extends HttpServlet {
 
             try (BufferedReader reader = request.getReader()) {
 
-                Task task = gson.fromJson(reader, Task.class);
+                JsonObject updates = JsonParser.parseReader(reader).getAsJsonObject();
+                
+                if (updates.has("due")) {
+                    updates.add("dueDate", updates.remove("due"));
+                }
 
-                if (task == null || task.getTitle() == null
-                        || task.getTitle().trim().isEmpty()) {
+                if (updates.has("hours")) {
+                    double hours = updates.remove("hours").getAsDouble();
+                    updates.addProperty("durationEstimate", (int) (hours * 60));
+                }
 
+                if (updates.entrySet().isEmpty()) {
                     response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                            "Task title is required.");
+                            "No task fields provided.");
                     return;
                 }
 
-                task.setTitle(task.getTitle().trim());
+                if (updates.has("title")) {
+                    String title = updates.get("title").getAsString().trim();
 
-                boolean updated = taskDAO.updateTask(task, taskId, userId);
+                    if (title.isEmpty()) {
+                        response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                                "Task title cannot be empty.");
+                        return;
+                    }
+
+                    updates.addProperty("title", title);
+                }
+
+                boolean updated = taskDAO.updateTaskFields(updates, taskId, userId);
 
                 if (updated) {
                     response.setStatus(HttpServletResponse.SC_OK);
@@ -205,7 +243,10 @@ public class TaskServlet extends HttpServlet {
         }
 
         try {
-            String id = request.getParameter("id");
+            String pathInfo = request.getPathInfo();
+            String id = (pathInfo != null && pathInfo.startsWith("/"))
+                    ? pathInfo.substring(1)
+                    : null;
 
             if (id == null || id.trim().isEmpty()) {
                 response.sendError(HttpServletResponse.SC_BAD_REQUEST,
@@ -237,6 +278,18 @@ public class TaskServlet extends HttpServlet {
                     "Invalid task ID.");
         } catch (SQLException e) {
             throw new ServletException("Database error while deleting tasks.", e);
+        }
+    }
+
+    // Route PATCH requests to doPatch()
+    @Override
+    protected void service(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        if ("PATCH".equalsIgnoreCase(request.getMethod())) {
+            doPatch(request, response);
+        } else {
+            super.service(request, response);
         }
     }
 }
