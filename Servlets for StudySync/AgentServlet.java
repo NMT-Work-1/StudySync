@@ -47,7 +47,7 @@ public class AgentServlet extends HttpServlet {
     private static final String GEMINI_URL = String.join("",
         "https://",
         "generativelanguage.googleapis.com",
-        "/v1beta/models/gemini-3.6-flash:generateContent?key="
+        "/v1beta/models/gemini-3.5-flash-lite:generateContent?key="
 );
 
     private static final String PENDING_APPROVAL_ATTR = "pendingAgentApproval";
