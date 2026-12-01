@@ -29,6 +29,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -691,13 +692,18 @@ public class AgentServlet extends HttpServlet {
                         String title = ev.get("title").getAsString().trim();
                         String startStr = ev.get("startTime").getAsString().trim();
                         String endStr = ev.get("endTime").getAsString().trim();
-                        actionSummaries.add(title + " (" + startStr + " to " + endStr + ")");
+                        DateTimeFormatter formatter =
+                                DateTimeFormatter.ofPattern("h:mm a");
+                        
+                        String readableStart = LocalDateTime.parse(startStr).format(formatter);
+                        String readableEnd = LocalDateTime.parse(endStr).format(formatter);
+                        
+                        actionSummaries.add(readableStart + "–" + readableEnd + " — " + title);
                     }
 
                     String approvalId = UUID.randomUUID().toString();
-                    String summaryContent = "Approve scheduling " + events.size()
-                            + (events.size() == 1 ? " study session" : " study sessions")
-                            + " to your calendar?";
+                    String summaryContent = "Here's your proposed schedule. "
+                        + "Would you like me to add these events to your calendar?";
 
                     PendingApproval pending = new PendingApproval(
                             approvalId,
