@@ -13,11 +13,12 @@ import java.util.List;
 public class BrainDumpDAO {
 
     // Create a new note
-    public int createNote(int userId, String title, String content)
+    public int createNote(int userId, String title, String content,
+            String category, String tags, boolean favorite)
             throws SQLException {
 
-        String sql = "INSERT INTO brain_dumps (user_id, title, content) "
-                + "VALUES (?, ?, ?)";
+        String sql = "INSERT INTO brain_dumps (user_id, title, content, category, tags, favorite) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(
@@ -26,6 +27,9 @@ public class BrainDumpDAO {
             statement.setInt(1, userId);
             statement.setString(2, title);
             statement.setString(3, content);
+            statement.setString(4, category);
+            statement.setString(5, tags);
+            statement.setBoolean(6, favorite);
 
             statement.executeUpdate();
 
@@ -63,6 +67,9 @@ public class BrainDumpDAO {
                             result.getTimestamp("updated_at")
                     );
 
+                    note.setCategory(result.getString("category"));
+                    note.setTags(result.getString("tags"));
+                    note.setFavorite(result.getBoolean("favorite"));
                     notes.add(note);
                 }
             }
@@ -73,10 +80,12 @@ public class BrainDumpDAO {
 
     // Update an existing note
     public boolean updateNote(int userId, int dumpId,
-            String title, String content) throws SQLException {
+            String title, String content, String category,
+            String tags, boolean favorite) throws SQLException {
 
         String sql = "UPDATE brain_dumps "
-                + "SET title = ?, content = ? "
+                + "SET title = ?, content = ?, category = ?, "
+                + "tags = ?, favorite = ? "
                 + "WHERE dump_id = ? AND user_id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -84,8 +93,11 @@ public class BrainDumpDAO {
 
             statement.setString(1, title);
             statement.setString(2, content);
-            statement.setInt(3, dumpId);
-            statement.setInt(4, userId);
+            statement.setString(3, category);
+            statement.setString(4, tags);
+            statement.setBoolean(5, favorite);
+            statement.setInt(6, dumpId);
+            statement.setInt(7, userId);
 
             return statement.executeUpdate() > 0;
         }
