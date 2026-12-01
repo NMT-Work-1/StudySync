@@ -1,102 +1,101 @@
 # StudySync
 
-StudySync is a web application built to help students break down study goals into smaller micro-tasks and fit them into their schedules. Users can type what they need to study into the chatbox, and the backend uses a ReAct (Reason-Act-Observe) agent loop to break the goal into subtasks, check open calendar times, and schedule study blocks.
+StudySync is a web application built to help students break down study goals into smaller micro-tasks and fit them into their schedules. Users can enter study goals into the Agent chatbox, and the backend runs a ReAct (Reason-Act-Observe) agent loop with server-side validation, conflict replanning, and backend-enforced human approval before committing events to the calendar.
 
-The project runs on a Java Servlet backend (Apache Tomcat 9), a HTML/CSS/JavaScript frontend, and a MySQL database connected via JDBC.
+The application runs on a Java Jakarta EE Servlet backend (**Apache Tomcat 11**), an HTML/CSS/JavaScript frontend (`index.html`, `style.css`, `script.js`), and a **MySQL** database (hosted on Clever Cloud or local MySQL) connected via JDBC.
 
 ## Database and Schema
 
-We used **MySQL** for our database and **MySQL Connector/J (JDBC)** to connect it to our Java servlets. Since all of our data ties back to a specific user, a relational setup made it easy to link tasks, calendar events, and logs together.
+StudySync uses **MySQL** with **MySQL Connector/J (JDBC)**. Because tasks, settings, conversations, events, and agent audit trails all belong to individual accounts, a relational schema enforces ownership and referential integrity across six tables defined in `Database Files/studysync_database.sql`:
 
-Our setup script is in `Database Files/studysync_database.sql`, which creates the `studysync` database and five tables:
+* **`users`**: Stores account credentials and daily planning preferences (`user_id` PK, `username` unique, `email` unique, `password_hash` BCrypt hash, `study_start_time` default `'09:00:00'`, and `study_end_time` default `'21:00:00'`).
+* **`tasks`**: Stores both parent tasks and nested micro-tasks (`task_id` PK, `user_id` FK, `title`, `description`, `due_date`, `status` default `'Pending'`, `is_immediate`, `duration_estimate` in minutes, `parent_task_id` self-referencing FK to `tasks(task_id)`, and `priority` default `'Medium'`).
+* **`brain_dumps`**: Stores one autosaved scratchpad note per user (`dump_id` PK, `user_id` unique FK, `content`, `updated_at`).
+* **`calendar_events`**: Stores scheduled calendar blocks (`event_id` PK, `user_id` FK, optional `task_id` FK, `title`, `start_time`, `end_time`, `created_at`) with a composite index on `(user_id, start_time, end_time)` for fast overlap detection.
+* **`agent_messages`**: Persists chat history between each user and the assistant (`message_id` PK, `user_id` FK with `ON DELETE CASCADE`, `role`, `content`, `created_at`).
+* **`agent_logs`**: Audit log recording every AI tool call—including successes, validation errors, `409` conflicts, and rejected proposals—with `log_id` PK, `user_id` FK, `tool_name`, `input` (`JSON`), `output` (`JSON`), and `created_at`.
 
-* **`users`**: Stores user login information (`user_id` as the primary key, `username` (unique), `email` (unique), and `password_hash`).
-* **`tasks`**: Stores both main tasks and micro-tasks. It includes `task_id` (Primary Key), `user_id` (Foreign Key to `users(user_id)`), `title`, `description`, `due_date`, `status` (defaults to `'Pending'`), `is_immediate`, `duration_estimate` (in minutes), and `parent_task_id` (Foreign Key referencing `tasks(task_id)` so subtasks link back to their parent task).
-* **`brain_dumps`**: Stores one autosaved scratchpad note per user. It has `dump_id` (Primary Key), `user_id` (marked `UNIQUE` and a Foreign Key to `users(user_id)` so each user only has one record that updates automatically), `content`, and `updated_at`.
-* **`calendar_events`**: Stores scheduled calendar events for each user. It includes `event_id` (Primary Key), `user_id` (Foreign Key to `users(user_id)`), `task_id` (optional Foreign Key to `tasks(task_id)`), `title`, `start_time`, `end_time`, and `created_at`. It also has a composite index on `user_id`, `start_time`, and `end_time`.
-* **`agent_logs`**: Logs every tool call made by the AI agent. It has `log_id` (Primary Key), `user_id` (Foreign Key to `users(user_id)`), `tool_name`, `input` (`JSON`), `output` (`JSON`), and `created_at`. It also has indexes on `user_id`, `tool_name`, and `created_at`.
+## Backend Configuration & Run Instructions
 
-## Backend Run Instructions
+### 1. Environment Variables & API Key Locations
+Configure the following environment variables in Apache Tomcat's `bin/setenv.sh` (never commit `setenv.sh` or API keys to version control):
 
-### 1. JDBC Connection Details
-* **Host / URL:** `jdbc:mysql://localhost:3306/studysync`
-* **Database Name:** `studysync`
-* **JDBC Driver:** `com.mysql.cj.jdbc.Driver` (included in `pom.xml` via `mysql-connector-j`)
-* **Database User:** Configured through the `DB_USER` environment variable.
-* **Database Password:** Configured through the `DB_PASSWORD` environment variable.
+* **`DB_URL`**: JDBC connection string read by `DatabaseConnection.java` (e.g., `jdbc:mysql://<host>:3306/<database>?sslMode=REQUIRED&connectionTimeZone=LOCAL`).
+* **`DB_USER`**: MySQL database username read by `DatabaseConnection.java`.
+* **`DB_PASSWORD`**: MySQL database password read by `DatabaseConnection.java`.
+* **`APP_URL`**: Base URL used by `AgentServlet` for internal tool servlet requests (e.g., `http://localhost:8080/StudySync`). If unset or blank, `AgentServlet` derives it dynamically from the incoming `HttpServletRequest`.
+* **`~/.gemini_key`**: Plaintext Gemini API key file located in the server user's home directory, read by `AgentServlet.java` via `Paths.get(System.getProperty("user.home"), ".gemini_key")`.
 
-The application reads its database connection settings from three environment variables:
-* `DB_URL`
-* `DB_USER`
-* `DB_PASSWORD`
-
-To create the database and load the sample data from the SQL file, run:
-```bash
-mysql -u root -p < "Database Files/studysync_database.sql"
+Example `bin/setenv.sh`:
+```sh
+export DB_URL="jdbc:mysql://<host>:3306/<database>?sslMode=REQUIRED&connectionTimeZone=LOCAL"
+export DB_USER="your_db_user"
+export DB_PASSWORD="your_db_password"
+export APP_URL="http://localhost:8080/StudySync"
 ```
 
-### 2. Password and API Key Locations
-* **Database Password:** Read from the `DB_PASSWORD` environment variable by `DatabaseConnection.java` (`com.studysync.database.DatabaseConnection`). The database URL and username are also read from the `DB_URL` and `DB_USER` environment variables. Set these variables to match your local MySQL configuration before running the application.
-* **LLM API Key:** Read by `AgentServlet.java` from a `.gemini_key` file located in the user's home directory (`~/.gemini_key`) using `Paths.get(System.getProperty("user.home"), ".gemini_key")`.
-
-To create the key file before running the server:
+Create the Gemini key file before starting Tomcat:
 ```bash
 echo -n "YOUR_GEMINI_API_KEY" > ~/.gemini_key
 ```
 
-### 3. Building and Running
-The project uses Maven (`pom.xml`) for `Gson`, `OkHttp`, and `mysql-connector-j`, and runs on **Apache Tomcat 9**.
+Load the schema into MySQL (or run `Database Files/studysync_database.sql` in Clever Cloud phpMyAdmin):
+```bash
+mysql -u root -p < "Database Files/studysync_database.sql"
+```
+
+### 2. Building and Running
+The project uses Maven (`pom.xml`) targeting Java 11 with Jakarta Servlet API 6, `Gson`, `OkHttp`, `jBCrypt`, and `mysql-connector-j`, and deploys on **Apache Tomcat 11**:
 ```bash
 mvn clean package
 ```
-Deploy the generated `.war` file from the /target folder to Tomcat 9 or run the project directly in NetBeans.
+Deploy the `.war` artifact from `/target` to Tomcat 11 or run directly from NetBeans after restarting Tomcat so `setenv.sh` is loaded.
 
-## Servlet Endpoints & Agent Tools
+## API Endpoints & Agent Tools
 
-Our `AgentServlet` acts as the central orchestrator using a Gemini Flash model, while our three tool servlets handle specific task and calendar operations.
-
-| Servlet Class | URL Endpoint | HTTP Method | Agent Tool / Role Implemented |
+| Servlet / Filter Class | URL Endpoint | HTTP Method(s) | Role / Agent Tool |
 | :--- | :--- | :--- | :--- |
-| `AgentServlet` | `/api/agent` | `POST` | **ReAct Orchestrator**: Runs the Thought-Action-Observation loop, communicates with the Gemini API via OkHttp, and dispatches calls to the tool endpoints. |
-| `CreateMicroTasksServlet` | `/api/tasks/create` | `POST` | **`CREATE_MICROTASK`**: Accepts a JSON payload with a `parentTitle` and an array of `subtasks` (`title` and `durationEstimate` in minutes), saving them to the `tasks` table. |
-| `QueryAvailabilityServlet` | `/api/calendar/free-time` | `GET` | **`QUERY_AVAILABILITY`**: Checks the user's schedule between startDate and endDate, within the daily availableFrom and availableUntil time range, for open time blocks that fit requiredMinutes. |
-| `ScheduleEventServlet` | `/api/calendar/book` | `POST` | **`SCHEDULE_EVENT`**: Books a specific study block onto the calendar using form parameters (`title`, `startTime`, `endTime`, and optional `taskId`). |
+| `AgentServlet` | `/api/agent` | `GET`, `POST` | **ReAct Orchestrator**: Loads saved chat history (plus any active pending approval card) on `GET`; runs the Reason-Act-Observe loop against the Gemini API and dispatches validated tool calls on `POST`. |
+| `AgentServlet` | `/api/agent/approvals/*` | `POST` | **Human Approval Endpoint**: Accepts `{"decision": "approve" \| "reject"}` for a single-use session-bound `approvalId`, either executing `/api/calendar/book-batch` or logging a cancellation and resuming the ReAct loop. |
+| `CreateMicroTasksServlet` | `/api/tasks/create` | `POST` | **`CREATE_MICROTASK` Tool**: Accepts JSON (`parentTitle` and `subtasks[]` with `title` and `durationEstimate` in minutes) and persists parent + child tasks in `tasks`. |
+| `QueryAvailabilityServlet` | `/api/calendar/free-time` | `GET` | **`QUERY_AVAILABILITY` Tool**: Accepts `startDate`, `endDate`, and `requiredMinutes`, automatically applying the user's saved study window from `users` (`study_start_time`–`study_end_time`) to return open blocks. |
+| `ScheduleEventsBatchServlet` | `/api/calendar/book-batch` | `POST` | **`SCHEDULE_EVENT` Tool**: Atomically validates and books an array of study events; returns HTTP `409 Conflict` if any event overlaps an existing block. |
+| `ScheduleEventServlet` | `/api/calendar/book` | `POST` | Single-event booking endpoint (`title`, `startTime`, `endTime`, optional `taskId`). |
+| `CalendarServlet` | `/api/calendar` | `GET` | Retrieves scheduled calendar events for the authenticated user's Dashboard and Timeline views. |
+| `TaskServlet` | `/api/tasks/*` | `GET`, `POST`, `PATCH`, `DELETE` | Full CRUD management for user tasks (supports fractional hour durations rounded to minutes and JSON error responses). |
+| `SettingsServlet` | `/api/settings` | `GET`, `PUT` | Reads and updates the authenticated user's daily study window (`start`, `end`). |
+| `BrainDumpServlet` | `/api/brain-dump` | `GET`, `POST`, `PUT`, `DELETE` | Manages the authenticated user's autosaved Brain Dump scratchpad. |
+| `SessionServlet` | `/api/session` | `GET` | Reports current authentication state and active user details. |
+| `LoginServlet` | `/api/login` | `POST` | Verifies BCrypt credentials, rotates session ID, establishes `userId` in `HttpSession`, and rotates `X-CSRF-Token`. |
+| `RegisterServlet` | `/api/register` | `POST` | Validates registration fields, hashes passwords with BCrypt, and creates a new user account. |
+| `LogoutServlet` | `/api/logout` | `POST` | Invalidates the authenticated `HttpSession`. |
+| `CsrfTokenServlet` | `/api/csrf-token` | `GET` | Returns the session's active `X-CSRF-Token` as JSON (`{"token": "..."}`) and response header. |
 
-The AgentServlet uses a Gemini Flash model through the Gemini API. The model can be configured to use Gemini 3.6 Flash or Gemini 3.5 Flash Lite, depending on API availability and request volume. If one model experiences high request volumes or becomes unavailable, the other can be used as an alternative.
+### Gemini Model Configuration
+`AgentServlet` calls the Gemini Flash REST API (`gemini-3.6-flash` by default; configurable to `gemini-3.5-flash-lite` or `gemini-3.8-flash` depending on free-tier latency and availability). The response parser safely skips `thought: true` parts when reasoning models are used.
 
-## Team Contributions (Week 3)
+## Agent Guardrails, Replanning & Security
 
-**[Benjamin Gong]**
-Focused on getting the `AgentServlet` up and running with the Gemini API and structuring 
-the core ReAct (Plan-Act-Observe) loop. Spent a good amount of time debugging Tomcat 9 
-thread management—specifically adding a `destroy()` hook to shut down lingering OkHttp 
-background threads during hot reloads—and extending socket timeouts to handle free-tier 
-LLM latency spikes. Also wired up the `~/.gemini_key` file reader, strict system instructions 
-so Gemini outputs clean JSON (`title` and `duration`), and the frontend `fetch()` integration 
-so the chat UI actually talks to the backend.
+* **Backend-Enforced Human Approval:** `SCHEDULE_EVENT` never writes to the calendar directly during the initial ReAct pass. After validating all event payloads server-side, `AgentServlet` pauses execution, generates a single-use random UUID `approvalId`, and stores the paused `PendingApproval` state (bound to `userId`, `HttpSession`, and a 10-minute expiration) in session memory. `GET /api/agent` includes the active pending card so the frontend's 10-second poller keeps it visible. Submitting `POST /api/agent/approvals/{approvalId}` verifies session ownership, token match, and expiration, invalidates the token immediately (preventing replay attacks), and either forwards `Cookie` + `X-CSRF-Token` to `/api/calendar/book-batch` or logs the rejection without modifying the calendar.
+* **Automatic Conflict & Error Replanning:** When `/api/calendar/book-batch` returns HTTP `409 Conflict` (or any tool fails validation or returns an error), `AgentServlet` records the failure as valid JSON in `agent_logs`, appends the structured error observation to the transcript, and resumes the ReAct loop so Gemini calls `QUERY_AVAILABILITY` again and proposes a non-conflicting schedule instead of crashing or fabricating success.
+* **Server-Side Argument Validation & Execution Limits:** Every tool call (`CREATE_MICROTASK`, `QUERY_AVAILABILITY`, `SCHEDULE_EVENT`) is strictly validated before execution (non-empty bounded strings, valid ISO dates/times with `endTime > startTime`, positive durations). The ReAct loop is capped at **`MAX_STEPS = 8`** (returning HTTP `422` cleanly if reached without a `Final Answer`), and Gemini API calls use bounded retry/backoff (up to 2 retries on HTTP `429`/`503`) with explicit `429`/`503`/`504`/`502` JSON error responses.
+* **CSRF & Session Protection:** `CsrfFilter` (`@WebFilter("/*")`) attaches an `X-CSRF-Token` header to safe requests and requires a matching `X-CSRF-Token` header on all state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`), returning structured JSON on HTTP `403`. In `script.js`, `ensureCsrfToken()` automatically fetches missing tokens via `/api/csrf-token` and performs a single token refresh + retry on `403`. All protected API endpoints require an authenticated `HttpSession` (`userId`) and return HTTP `401` JSON otherwise. All dynamic chat, approval, and task HTML is escaped through `escapeHTML`/`esc` to prevent XSS.
+
+## Team Contributions
+
+**[Benjamin Gong**
+Built and hardened `AgentServlet` with the Gemini API and ReAct (Plan-Act-Observe) loop, adding Tomcat 11 thread cleanup (`destroy()`), bounded timeout and `429`/`503` retry logic, server-side tool argument validation, safe MySQL JSON audit logging, and backend-enforced human approval (`POST /api/agent/approvals/*`). Also integrated frontend CSRF auto-fetching/retry, microtask nesting, and live UI refresh in `script.js`.
 
 **[Janelle Vilando]**
-Designed and implemented the MySQL database schema (`studysync_database.sql`), including 
-the foreign key relationships for parent/subtasks and the `agent_logs` table for 
-tracking AI tool usage. Built out the `DatabaseConnection` utility class and the three 
-tool servlets (`CreateMicroTasksServlet`, `QueryAvailabilityServlet`, and 
-`ScheduleEventServlet`), making sure all incoming JSON payloads and query parameters 
-are strictly validated before running `PreparedStatement` queries. Also helped integrate 
-the tool servlets with AgentServlet by keeping the tool payloads and duration estimates consistent 
-across the backend.
+Designed and evolved the MySQL database schema (`studysync_database.sql`) including `users` study-window settings, `tasks` parent-child relations and priorities, `agent_messages`, `agent_logs`, and `calendar_events`. Built `DatabaseConnection`, the DAO layer, authentication/CSRF servlets, `SettingsServlet`, and the agent tool servlets (`CreateMicroTasksServlet`, `QueryAvailabilityServlet`, `ScheduleEventServlet`, and `ScheduleEventsBatchServlet`).
 
 **[Quang Nguyen]**
-Worked on the frontend interface (`index.html`, `style.css`, and `style.js`) and 
-connecting the user experience to the backend endpoints. Built out the interactive 
-chatbox UI, the Brain Dump autosave workflow, and the task list display components 
-so users can see their micro-tasks update in real time once the agent finishes its loop. 
-Also helped test end-to-end payload formatting between the frontend forms and the servlet 
-endpoints to get everything ready for our demo recording.
+Built the StudySync frontend workspace (`index.html`, `style.css`, and `script.js`) including Dashboard, Tasks, Timeline, Brain Dump, Settings, and Agent Command views, interactive approval/result cards, background workspace polling, and end-to-end API testing.
 
 ## AI Tools Disclosure
 
-Following the course AI guidelines, we used **Google Gemini** and **ChatGPT** to help explain concepts, walk through errors, and assist with parts of the code and grammar:
+Following course AI guidelines, **Google Gemini** and **ChatGPT** were used for debugging, design explanations, and documentation assistance:
 
-* **Walking through errors & concepts:** Used Gemini to understand Tomcat thread errors (`WebappClassLoaderBase`), OkHttp socket timeouts, and how to structure a ReAct (Thought-Action-Observation) loop.
-* **Code assistance:** Used Gemini to help with the OkHttp request builder, `Gson` parsing in `AgentServlet.java`, and the `fetch()` call in `style.js`. Used ChatGPT to assist with JSON parsing, input validation, and exception handling in the three agent tool servlets.
-* **Grammar & documentation:** Helped proofread and format this `README.md` file, with titles, headings, and highlights.
+* **Debugging & architecture:** Assisted with Tomcat 11 Jakarta EE migration, OkHttp thread/timeout tuning, Clever Cloud JDBC configuration, ReAct replanning, and session-backed human approval guardrails.
+* **Code assistance:** Helped refine `Gson` JSON validation/parsing, CSRF filter JSON handling, and targeted `script.js` state synchronization fixes.
+* **Documentation:** Assisted with structuring, proofreading, and syncing this `README.md` against the final servlet contracts.
