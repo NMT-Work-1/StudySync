@@ -7,6 +7,9 @@ public class BrainDump {
     private int dumpId;
     private String title;
     private String content;
+    private String category;
+    private String tags;
+    private boolean favorite;
     private Timestamp createdAt;
     private Timestamp updatedAt;
 
@@ -60,5 +63,29 @@ public class BrainDump {
 
     public void setUpdatedAt(Timestamp updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags;
+    }
+
+    public boolean isFavorite() {
+        return favorite;
+    }
+
+    public void setFavorite(boolean favorite) {
+        this.favorite = favorite;
     }
 }
