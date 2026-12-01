@@ -13,8 +13,11 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-@WebServlet("/api/brain-dump")
+@WebServlet("/api/notes/*")
 public class BrainDumpServlet extends HttpServlet {
 
     private final BrainDumpDAO brainDumpDAO = new BrainDumpDAO();
@@ -34,8 +37,29 @@ public class BrainDumpServlet extends HttpServlet {
                 .getAttribute("userId");
 
         try {
-            List<BrainDump> notes = brainDumpDAO.getNotesByUserId(userId);
-            sendJson(response, HttpServletResponse.SC_OK, notes);
+            List<BrainDump> savedNotes = brainDumpDAO.getNotesByUserId(userId);
+
+            List<Map<String, Object>> notes = new ArrayList<>();
+
+            for (BrainDump note : savedNotes) {
+                Map<String, Object> item = new LinkedHashMap<>();
+
+                item.put("id", note.getDumpId());
+                item.put("title", note.getTitle());
+                item.put("body", note.getContent());
+                item.put("category", note.getCategory());
+                item.put("tags", gson.fromJson(note.getTags(),
+                        new com.google.gson.reflect.TypeToken<List<String>>() {}.getType()));
+                item.put("favorite", note.isFavorite());
+                item.put("updatedAt", note.getUpdatedAt().toString());
+
+                notes.add(item);
+            }
+
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("notes", notes);
+
+            sendJson(response, HttpServletResponse.SC_OK, result);
 
         } catch (SQLException e) {
             sendError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
@@ -59,7 +83,7 @@ public class BrainDumpServlet extends HttpServlet {
         BrainDumpRequest body = gson.fromJson(
                 request.getReader(), BrainDumpRequest.class);
 
-        if (body == null || body.title == null || body.content == null
+        if (body == null || body.title == null || body.body == null
                 || body.title.trim().isEmpty()) {
             sendError(response, HttpServletResponse.SC_BAD_REQUEST,
                     "A title and content are required.");
@@ -67,8 +91,13 @@ public class BrainDumpServlet extends HttpServlet {
         }
 
         try {
+            String tags = gson.toJson(body.tags == null
+                    ? new ArrayList<>()
+                    : body.tags);
+            
             int dumpId = brainDumpDAO.createNote(
-                    userId, body.title.trim(), body.content);
+                    userId, body.title.trim(), body.body,
+                    body.category, tags, body.favorite);
 
             sendJson(response, HttpServletResponse.SC_CREATED,
                     new NoteResponse(true, dumpId, null));
@@ -92,20 +121,35 @@ public class BrainDumpServlet extends HttpServlet {
         int userId = (Integer) request.getSession(false)
                 .getAttribute("userId");
 
+        int dumpId;
+
+        try {
+            dumpId = Integer.parseInt(
+                    request.getPathInfo().substring(1));
+        } catch (Exception e) {
+            sendError(response, HttpServletResponse.SC_BAD_REQUEST,
+                    "A valid note ID is required.");
+            return;
+        }
+
         BrainDumpRequest body = gson.fromJson(
                 request.getReader(), BrainDumpRequest.class);
 
-        if (body == null || body.dumpId <= 0
-                || body.title == null || body.content == null
+        if (body == null || body.title == null || body.body == null
                 || body.title.trim().isEmpty()) {
             sendError(response, HttpServletResponse.SC_BAD_REQUEST,
-                    "A valid note ID, title, and content are required.");
+                    "A title and content are required.");
             return;
         }
 
         try {
+            String tags = gson.toJson(body.tags == null
+                    ? new ArrayList<>()
+                    : body.tags);
+            
             boolean updated = brainDumpDAO.updateNote(
-                    userId, body.dumpId, body.title.trim(), body.content);
+                    userId, dumpId, body.title.trim(), body.body, body.category,
+                    tags, body.favorite);
 
             if (!updated) {
                 sendError(response, HttpServletResponse.SC_NOT_FOUND,
@@ -114,7 +158,7 @@ public class BrainDumpServlet extends HttpServlet {
             }
 
             sendJson(response, HttpServletResponse.SC_OK,
-                    new NoteResponse(true, body.dumpId, null));
+                    new NoteResponse(true, dumpId, null));
 
         } catch (SQLException e) {
             sendError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
@@ -135,15 +179,18 @@ public class BrainDumpServlet extends HttpServlet {
         int userId = (Integer) request.getSession(false)
                 .getAttribute("userId");
 
-        String id = request.getParameter("dumpId");
+        int dumpId;
 
         try {
-            int dumpId = Integer.parseInt(id);
+            dumpId = Integer.parseInt(
+                    request.getPathInfo().substring(1));
+        } catch (Exception e) {
+            sendError(response, HttpServletResponse.SC_BAD_REQUEST,
+                    "A valid note ID is required.");
+            return;
+        }
 
-            if (dumpId <= 0) {
-                throw new NumberFormatException();
-            }
-
+        try {
             boolean deleted = brainDumpDAO.deleteNote(userId, dumpId);
 
             if (!deleted) {
@@ -155,9 +202,6 @@ public class BrainDumpServlet extends HttpServlet {
             sendJson(response, HttpServletResponse.SC_OK,
                     new NoteResponse(true, dumpId, null));
 
-        } catch (NumberFormatException e) {
-            sendError(response, HttpServletResponse.SC_BAD_REQUEST,
-                    "A valid note ID is required.");
         } catch (SQLException e) {
             sendError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                     "Failed to delete note.");
@@ -193,19 +237,21 @@ public class BrainDumpServlet extends HttpServlet {
     }
 
     private static class BrainDumpRequest {
-        int dumpId;
         String title;
-        String content;
+        String body;
+        String category;
+        List<String> tags;
+        boolean favorite;
     }
 
     private static class NoteResponse {
         boolean success;
-        Integer dumpId;
+        Integer id;
         String error;
 
-        NoteResponse(boolean success, Integer dumpId, String error) {
+        NoteResponse(boolean success, Integer id, String error) {
             this.success = success;
-            this.dumpId = dumpId;
+            this.id = id;
             this.error = error;
         }
     }
