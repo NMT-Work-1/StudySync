@@ -7,6 +7,9 @@
 
     <title>StudySync | Executive Workspace</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
 </head>
@@ -391,7 +394,14 @@
              DASHBOARD
         ======================================== -->
 
-        <div class="dashboard">
+        <div class="dashboard" data-tab="schedulePanel">
+
+        <div class="dash-tabs" role="group" aria-label="Dashboard sections">
+            <button type="button" data-tab="focusPanel" aria-pressed="false">◯ Focus</button>
+            <button type="button" data-tab="schedulePanel" aria-pressed="true">▣ Today</button>
+            <button type="button" data-tab="dumpPanel" aria-pressed="false">☼ Notes</button>
+            <button type="button" data-tab="agentPanel" aria-pressed="false">♙ Agent</button>
+        </div>
 
             <!-- FOCUS ZONE -->
 
@@ -531,10 +541,7 @@
 
                 </div>
 
-                <textarea
-                    id="brainInput"
-                    placeholder="Write down your thoughts, ideas and upcoming assignments...">
-                </textarea>
+                <textarea id="brainInput" placeholder="Write down your thoughts, ideas and upcoming assignments..."></textarea>
 
                 <div class="bottom-row">
 
