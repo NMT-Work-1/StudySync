@@ -14,19 +14,18 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.annotation.WebFilter;
 
-
 @WebFilter("/*")
 public class CsrfFilter implements Filter {
-    
+
     private static final String CSRF_TOKEN = "csrfToken";
     private static final SecureRandom RANDOM = new SecureRandom();
-    
+
     public static String generateToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
-    
+
     @Override
     public void doFilter(ServletRequest request, ServletResponse response,
             FilterChain chain) throws IOException, ServletException {
@@ -57,13 +56,17 @@ public class CsrfFilter implements Filter {
 
         if (requestToken == null || !token.equals(requestToken)) {
             httpResponse.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            httpResponse.getWriter().write("Invalid or missing CSRF token");
+            httpResponse.setContentType("application/json");
+            httpResponse.setCharacterEncoding("UTF-8");
+            httpResponse.getWriter().write(
+                    "{\"success\": false, \"error\": \"Invalid or missing CSRF token.\"}"
+            );
             return;
         }
 
         chain.doFilter(request, response);
     }
-    
+
     @Override
     public void init(FilterConfig filterConfig) throws ServletException {
     }
@@ -71,5 +74,4 @@ public class CsrfFilter implements Filter {
     @Override
     public void destroy() {
     }
-    
 }

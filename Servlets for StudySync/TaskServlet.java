@@ -1,42 +1,51 @@
 package com.studysync.servlet;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonSyntaxException;
 import com.studysync.dao.TaskDAO;
 import com.studysync.model.Task;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.sql.SQLException;
-import java.util.List;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.google.gson.JsonSyntaxException;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.sql.SQLException;
+import java.util.List;
 
 @WebServlet("/api/tasks/*")
 public class TaskServlet extends HttpServlet {
 
     private final TaskDAO taskDAO = new TaskDAO();
     private final Gson gson = new Gson();
-    
+
     private Integer getUserId(HttpServletRequest request,
-                            HttpServletResponse response)
-          throws IOException {
+                              HttpServletResponse response)
+            throws IOException {
 
         HttpSession session = request.getSession(false);
 
         if (session == null || session.getAttribute("userId") == null) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write(
-                    "{\"message\":\"You must be logged in.\"}");
+            writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED,
+                    "You must be logged in.");
             return null;
         }
 
         return (Integer) session.getAttribute("userId");
+    }
+
+    private void writeJsonError(HttpServletResponse response, int status, String message)
+            throws IOException {
+        JsonObject err = new JsonObject();
+        err.addProperty("success", false);
+        err.addProperty("error", message);
+        response.setStatus(status);
+        response.getWriter().write(err.toString());
     }
 
     // Retrieve tasks
@@ -78,29 +87,36 @@ public class TaskServlet extends HttpServlet {
 
         try (BufferedReader reader = request.getReader()) {
 
-            JsonObject taskJson = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
+                        "Invalid JSON format.");
+                return;
+            }
 
-            String title = taskJson.has("title")
+            JsonObject taskJson = parsed.getAsJsonObject();
+
+            String title = (taskJson.has("title") && !taskJson.get("title").isJsonNull())
                     ? taskJson.get("title").getAsString()
                     : null;
 
-            String dueDate = taskJson.has("due")
+            String dueDate = (taskJson.has("due") && !taskJson.get("due").isJsonNull())
                     ? taskJson.get("due").getAsString()
                     : null;
 
-            Integer durationEstimate = taskJson.has("hours")
-                    ? taskJson.get("hours").getAsInt() * 60
-                    : null;
-            
-            String priority = taskJson.has("priority")
+            Integer durationEstimate = null;
+            if (taskJson.has("hours") && !taskJson.get("hours").isJsonNull()) {
+                double hours = taskJson.get("hours").getAsDouble();
+                durationEstimate = (int) Math.round(hours * 60.0);
+            }
+
+            String priority = (taskJson.has("priority") && !taskJson.get("priority").isJsonNull())
                     ? taskJson.get("priority").getAsString()
                     : "Medium";
 
             if (title == null || title.trim().isEmpty()) {
-
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                response.getWriter().write(
-                        "{\"message\":\"Task title is required.\"}");
+                writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
+                        "Task title is required.");
                 return;
             }
 
@@ -117,7 +133,7 @@ public class TaskServlet extends HttpServlet {
             );
 
             newTask.setPriority(priority);
-            
+
             int taskId = taskDAO.insertTask(newTask);
 
             if (taskId != -1) {
@@ -126,15 +142,14 @@ public class TaskServlet extends HttpServlet {
                         "{\"message\":\"Task added successfully\","
                         + "\"taskId\":" + taskId + "}");
             } else {
-                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-                response.getWriter().write(
-                        "{\"message\":\"Failed to add task.\"}");
+                writeJsonError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                        "Failed to add task.");
             }
 
-        } catch (JsonSyntaxException e) {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            response.getWriter().write(
-                    "{\"message\":\"Invalid JSON format.\"}");
+        } catch (JsonSyntaxException | NumberFormatException
+                 | IllegalStateException | UnsupportedOperationException e) {
+            writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
+                    "Invalid JSON format.");
 
         } catch (SQLException e) {
             throw new ServletException("Database error while adding task.", e);
@@ -161,7 +176,7 @@ public class TaskServlet extends HttpServlet {
                     : null;
 
             if (id == null || id.trim().isEmpty()) {
-                response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                         "Task ID is required.");
                 return;
             }
@@ -169,35 +184,50 @@ public class TaskServlet extends HttpServlet {
             int taskId = Integer.parseInt(id);
 
             if (taskId <= 0) {
-                response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                         "Invalid task ID.");
                 return;
             }
 
             try (BufferedReader reader = request.getReader()) {
 
-                JsonObject updates = JsonParser.parseReader(reader).getAsJsonObject();
-                
+                JsonElement parsed = JsonParser.parseReader(reader);
+                if (parsed == null || !parsed.isJsonObject()) {
+                    writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
+                            "Invalid JSON format.");
+                    return;
+                }
+
+                JsonObject updates = parsed.getAsJsonObject();
+
                 if (updates.has("due")) {
                     updates.add("dueDate", updates.remove("due"));
                 }
 
                 if (updates.has("hours")) {
-                    double hours = updates.remove("hours").getAsDouble();
-                    updates.addProperty("durationEstimate", (int) (hours * 60));
+                    JsonElement hoursEl = updates.remove("hours");
+                    if (!hoursEl.isJsonNull()) {
+                        double hours = hoursEl.getAsDouble();
+                        updates.addProperty("durationEstimate", (int) Math.round(hours * 60.0));
+                    }
                 }
 
                 if (updates.entrySet().isEmpty()) {
-                    response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                             "No task fields provided.");
                     return;
                 }
 
                 if (updates.has("title")) {
+                    if (updates.get("title").isJsonNull()) {
+                        writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
+                                "Task title cannot be empty.");
+                        return;
+                    }
                     String title = updates.get("title").getAsString().trim();
 
                     if (title.isEmpty()) {
-                        response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                        writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                                 "Task title cannot be empty.");
                         return;
                     }
@@ -212,16 +242,17 @@ public class TaskServlet extends HttpServlet {
                     response.getWriter().write(
                             "{\"message\":\"Task updated successfully\"}");
                 } else {
-                    response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    writeJsonError(response, HttpServletResponse.SC_NOT_FOUND,
                             "Task not found.");
                 }
             }
 
         } catch (NumberFormatException e) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+            writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                     "Invalid task ID.");
-        } catch (JsonSyntaxException e) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+        } catch (JsonSyntaxException | IllegalStateException
+                 | UnsupportedOperationException e) {
+            writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                     "Invalid JSON format.");
         } catch (SQLException e) {
             throw new ServletException("Database error while updating tasks.", e);
@@ -249,7 +280,7 @@ public class TaskServlet extends HttpServlet {
                     : null;
 
             if (id == null || id.trim().isEmpty()) {
-                response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                         "Task ID is required.");
                 return;
             }
@@ -257,7 +288,7 @@ public class TaskServlet extends HttpServlet {
             int taskId = Integer.parseInt(id);
 
             if (taskId <= 0) {
-                response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                         "Invalid task ID.");
                 return;
             }
@@ -269,12 +300,12 @@ public class TaskServlet extends HttpServlet {
                 response.getWriter().write(
                         "{\"message\":\"Task deleted successfully\"}");
             } else {
-                response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                writeJsonError(response, HttpServletResponse.SC_NOT_FOUND,
                         "Task not found.");
             }
 
         } catch (NumberFormatException e) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+            writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
                     "Invalid task ID.");
         } catch (SQLException e) {
             throw new ServletException("Database error while deleting tasks.", e);

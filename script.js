@@ -651,6 +651,41 @@ function lockForm(form, callback) {
 // ======================================================
 
 let csrfToken = null;
+
+async function ensureCsrfToken() {
+
+    const response = await fetch(
+        "api/csrf-token",
+        {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: {
+                Accept: "application/json"
+            }
+        }
+    );
+
+    let token = response.headers.get("X-CSRF-Token");
+
+    if (!token) {
+        try {
+            const data = await response.json();
+            token = data?.token || null;
+        } catch {
+            token = null;
+        }
+    }
+
+    if (!response.ok || !token) {
+        throw new Error("Unable to retrieve CSRF token.");
+    }
+
+    csrfToken = token;
+
+    return csrfToken;
+}
+
 async function requestAPI(
     url,
     method = "GET",
@@ -658,13 +693,15 @@ async function requestAPI(
 ) {
 
     const epoch = generation;
+    const upperMethod = method.toUpperCase();
+    const isModifying = !["GET", "HEAD", "OPTIONS"].includes(upperMethod);
 
     setLoading(true);
 
     try {
 
         const options = {
-            method,
+            method: upperMethod,
 
             credentials: "same-origin",
 
@@ -683,17 +720,17 @@ async function requestAPI(
             options.body = JSON.stringify(body);
         }
 
-        // Attach CSRF token to requests that modify data
-        if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+        // Ensure a valid CSRF token is attached to modifying requests
+        if (isModifying) {
 
             if (!csrfToken) {
-                throw new Error("CSRF token is missing.");
+                await ensureCsrfToken();
             }
 
             options.headers["X-CSRF-Token"] = csrfToken;
         }
 
-        const response = await fetch(
+        let response = await fetch(
             url,
             options
         );
@@ -703,6 +740,29 @@ async function requestAPI(
 
         if (newToken) {
             csrfToken = newToken;
+        }
+
+        // Refresh CSRF token once and retry if a modifying request returned 403
+        if (isModifying && response.status === 403) {
+
+            if (epoch !== generation) {
+                throw new Error("Session changed.");
+            }
+
+            await ensureCsrfToken();
+
+            options.headers["X-CSRF-Token"] = csrfToken;
+
+            response = await fetch(
+                url,
+                options
+            );
+
+            const retryToken = response.headers.get("X-CSRF-Token");
+
+            if (retryToken) {
+                csrfToken = retryToken;
+            }
         }
 
         if (epoch !== generation) {
@@ -880,41 +940,61 @@ async function loadTasksFromDatabase() {
         TASK_API
     );
 
-    state.tasks = extractArray(
+    const rawTasks = extractArray(
         result,
         "tasks"
-    )
-        .filter(task =>
-            task
-            && (task.id ?? task.taskId) != null
-        )
-        .map(normalizeTask);
+    ).filter(task =>
+        task
+        && (task.id ?? task.taskId) != null
+    );
+
+    const byId = new Map();
+
+    const copies = rawTasks.map(task => {
+        const existingMicrotasks =
+            task.microtasks ?? task.microTasks;
+
+        const copy = {
+            ...task,
+            microtasks: Array.isArray(existingMicrotasks)
+                ? [...existingMicrotasks]
+                : []
+        };
+
+        byId.set(
+            String(task.id ?? task.taskId),
+            copy
+        );
+
+        return copy;
+    });
+
+    const topLevelTasks = [];
+
+    for (const task of copies) {
+        const taskKey = String(task.id ?? task.taskId);
+        const parentId = task.parentTaskId ?? task.parent_task_id;
+        const parentKey = parentId != null ? String(parentId) : null;
+
+        if (
+            parentKey != null
+            && parentKey !== taskKey
+            && byId.has(parentKey)
+        ) {
+            byId.get(parentKey).microtasks.push({
+                ...task,
+                id: task.id ?? task.taskId ?? task.microtaskId
+            });
+        } else {
+            topLevelTasks.push(task);
+        }
+    }
+
+    state.tasks = topLevelTasks.map(normalizeTask);
 
     tasksLoaded = true;
 
     renderDashboard();
-}
-
-
-// Keep the known PostgreSQL POST contract.
-// Do not add unsupported fields to this request.
-
-function createTaskInDatabase(task) {
-
-    return requestAPI(
-        TASK_API,
-        "POST",
-
-        {
-            title: task.title,
-
-            due: task.due,
-
-            hours: task.hours,
-
-            priority: task.priority
-        }
-    );
 }
 
 function updateTaskInDatabase(id, changes) {
@@ -6037,34 +6117,46 @@ function createDemoProposal(command) {
 
 async function sendAgentMessage(form) {
 
-    if (agentBusy) return;
+    if (agentBusy)
+        return;
 
     const input =
-        form.querySelector("input");
+            form.querySelector("input");
 
     const content = input.value.trim();
 
     if (!content) {
         throw new Error(
-            "Enter a message."
-        );
+                "Enter a message."
+                );
     }
 
     requireFeature(
-        CONFIG.agentAPI,
-        "Agent"
-    );
+            CONFIG.agentAPI,
+            "Agent"
+            );
 
     agentBusy = true;
+
+    if (!DEMO) {
+        setText(
+                "#agentConnectionStatus",
+                "● Running ReAct Loop..."
+                );
+        setText(
+                "#agentPanel .status",
+                "● Running ReAct Loop..."
+                );
+    }
 
     try {
 
         if (DEMO) {
 
             addChatMessage(
-                content,
-                "user"
-            );
+                    content,
+                    "user"
+                    );
 
             createDemoProposal(content);
 
@@ -6075,26 +6167,36 @@ async function sendAgentMessage(form) {
         } else {
 
             await requestAPI(
-
-                API.chat,
-
-                "POST",
-
-                {
-                    message: content
-                }
+                    API.chat,
+                    "POST",
+                    {
+                        message: content
+                    }
             );
 
             await loadAgentMessages();
+
+            await refreshTasksAndCalendar();
         }
 
         input.value = "";
 
     } finally {
+
         agentBusy = false;
+
+        if (!DEMO) {
+            setText(
+                    "#agentConnectionStatus",
+                    "● Connected"
+                    );
+            setText(
+                    "#agentPanel .status",
+                    "● Connected"
+                    );
+        }
     }
 }
-
 
 // ======================================================
 // 44. HUMAN APPROVAL
