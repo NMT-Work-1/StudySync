@@ -83,7 +83,7 @@ Deploy the `.war` artifact from `/target` to Tomcat 11 or run directly from NetB
 
 ## Team Contributions
 
-**[Benjamin Gong**
+**[Benjamin Gong]**
 Built and hardened `AgentServlet` with the Gemini API and ReAct (Plan-Act-Observe) loop, adding Tomcat 11 thread cleanup (`destroy()`), bounded timeout and `429`/`503` retry logic, server-side tool argument validation, safe MySQL JSON audit logging, and backend-enforced human approval (`POST /api/agent/approvals/*`). Also integrated frontend CSRF auto-fetching/retry, microtask nesting, and live UI refresh in `script.js`.
 
 **[Janelle Vilando]**
