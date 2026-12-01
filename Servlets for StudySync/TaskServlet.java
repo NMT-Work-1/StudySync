@@ -171,6 +171,55 @@ public class TaskServlet extends HttpServlet {
 
         try {
             String pathInfo = request.getPathInfo();
+
+            // Check for microtask update requests
+            if (pathInfo != null && pathInfo.matches("/\\d+/microtasks/\\d+")) {
+                String[] ids = pathInfo.split("/");
+            
+                int parentTaskId = Integer.parseInt(ids[1]);
+                int microtaskId = Integer.parseInt(ids[3]);
+            
+                try (BufferedReader reader = request.getReader()) {
+
+                    JsonElement parsed = JsonParser.parseReader(reader);
+                
+                    if (parsed == null || !parsed.isJsonObject()) {
+                        writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
+                                "Invalid JSON format.");
+                        return;
+                    }
+                
+                    JsonObject updates = parsed.getAsJsonObject();
+                
+                    if (!updates.has("status") || updates.get("status").isJsonNull()) {
+                        writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
+                                "Microtask status is required.");
+                        return;
+                    }
+                
+                    String status = updates.get("status").getAsString();
+                
+                    if (!status.equals("Completed") && !status.equals("Pending")) {
+                        writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST,
+                                "Invalid microtask status.");
+                        return;
+                    }
+                
+                    boolean updated = taskDAO.updateMicrotaskStatus(
+                            microtaskId, parentTaskId, userId, status);
+                
+                    if (updated) {
+                        response.setStatus(HttpServletResponse.SC_OK);
+                        response.getWriter().write(
+                                "{\"message\":\"Microtask updated successfully\"}");
+                    } else {
+                        writeJsonError(response, HttpServletResponse.SC_NOT_FOUND,
+                                "Microtask not found.");
+                    }
+                }
+                return;
+            }
+            
             String id = (pathInfo != null && pathInfo.startsWith("/"))
                     ? pathInfo.substring(1)
                     : null;
