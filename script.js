@@ -2066,6 +2066,42 @@ function navigate(view) {
     }
 }
 
+function bindDashTabs() {
+
+    const dashboard = $(".dashboard");
+
+    function selectTab(id) {
+
+        dashboard.dataset.tab = id;
+
+        $$(".dash-tabs button").forEach(item => {
+            item.setAttribute(
+                "aria-pressed",
+                String(item.dataset.tab === id)
+            );
+        });
+    }
+
+    on(".dash-tabs button", "click", event => {
+        selectTab(event.currentTarget.dataset.tab);
+    });
+
+    // Phone to desktop: the timer is always visible there,
+    // so fall back to the Today card.
+
+    window.matchMedia(
+        "(min-width: 901px) and (min-height: 651px)"
+    ).addEventListener("change", event => {
+
+        if (
+            event.matches
+            && dashboard.dataset.tab === "focusPanel"
+        ) {
+            selectTab("schedulePanel");
+        }
+    });
+}
+
 function bindNavigation() {
 
     on(
@@ -2687,6 +2723,10 @@ function taskCard(task, full = false) {
     const id = esc(task.id);
 
     const done = isCompleted(task);
+        const dueLabel = task.due
+        ? "Due " + new Date(task.due + "T12:00:00")
+            .toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        : "No due date";
 
     const microtasks = task.microtasks.map(
         microtask => `
@@ -2749,7 +2789,7 @@ function taskCard(task, full = false) {
 
     return `
 
-        <article class="task-card">
+        <article class="task-card p-${esc(String(task.priority).toLowerCase())}${done ? " done" : ""}">
 
             <div class="toolbar">
 
@@ -2822,15 +2862,16 @@ function taskCard(task, full = false) {
 
             </div>
 
-            <p class="muted">
-
-                Due ${esc(task.due || "Not specified")}
-
-                · ${esc(task.hours)}h
-
-                · ${esc(task.priority)}
-
-            </p>
+            <div class="task-meta">
+                <span class="chip">${esc(dueLabel)}</span>
+                <span class="chip">${esc(task.hours)}h</span>
+                <span class="chip chip-priority">${esc(task.priority)}</span>
+                ${
+                    task.microtasks.length
+                        ? `<span class="chip">${task.microtasks.length} steps</span>`
+                        : ""
+                }
+            </div>
 
             ${
                 microtasks
@@ -7186,6 +7227,8 @@ async function initializeStudySync() {
     bindProfile();
 
     bindNavigation();
+
+    bindDashTabs();
 
     bindTimer();
 
