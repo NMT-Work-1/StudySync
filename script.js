@@ -220,7 +220,7 @@ const CONFIG = {
 
     calendarAPI: true,
 
-    notesAPI: false,
+    notesAPI: true,
 
     agentAPI: true,
 
@@ -2354,7 +2354,7 @@ function updateTimer() {
     setText(
         "#startTimer",
 
-        running ? "Ⅱ Pause" : "▶ Start"
+        running ? "⏸Pause" : "▶ Start"
     );
 }
 
