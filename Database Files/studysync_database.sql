@@ -34,20 +34,24 @@ create table tasks (
 	foreign key (parent_task_id) references tasks(task_id)
 );
 
--- Brain Dump: one autosaved record per user
--- Create a record only when the user starts typing
--- Update it automatically; delete it when the user clicks Clear
--- Load the saved text when the user returns
--- UNIQUE(user_id) prevents multiple Brain Dumps per user
-create table brain_dumps (
-	dump_id int primary key auto_increment,
-	user_id int not null unique,
-	content text not null,
-	updated_at timestamp not null 
-		default current_timestamp
-		on update current_timestamp,
-	foreign key (user_id) references users(user_id)
-);
+-- brain dump: multiple saved notes per user
+-- create, edit, categorize, tag, favorite, and delete notes
+-- load saved notes when the user returns
+
+	create table brain_dumps (
+	    dump_id int primary key auto_increment,
+	    user_id int not null,
+	    title varchar(150) not null default 'Untitled note',
+	    content text not null,
+	    category varchar(50) default 'Other',
+	    tags text,
+	    favorite boolean default false,
+	    created_at timestamp not null default current_timestamp,
+	    updated_at timestamp not null default current_timestamp
+	        on update current_timestamp,
+	    foreign key (user_id) references users(user_id)
+	);
+
 
 -- stores every tool call made by the ai agent
 create table agent_logs (
@@ -96,46 +100,88 @@ create table calendar_events (
 
 -- Sample data for testing and initial database setup
 
+-- Sample user
 insert into users (username, email, password_hash)
 values ('testuser', 'test@example.com', 'temporary');
 
+set @demo_user_id = last_insert_id();
 
-insert into tasks (user_id, title, description, status, is_immediate)
+-- Sample parent task
+insert into tasks (user_id, title, description, status, is_immediate, duration_estimate,
+    priority)
 values (
-    1,
+    @demo_user_id,
     'Finish StudySync backend',
-    'Test task retrieval using JDBC',
+    'Complete and test the backend integration.',
     'Pending',
-    true
+    true,
+    60,
+    'High'
 );
 
-insert into tasks (user_id, title, duration_estimate, parent_task_id)
+set @parent_task_id = last_insert_id();
+
+-- Sample subtasks
+insert into tasks (user_id, title, description, duration_estimate, parent_task_id, priority)
 values
-    (1, 'Test task retrieval using JDBC', 30, 1),
-    (1, 'Test agent tool endpoints', 45, 1);
+    (@demo_user_id,
+    'Test task retrieval',
+    'Verify task retrieval using JDBC.',
+    30,
+    @parent_task_id,
+    'Medium'),
+    (@demo_user_id,
+    'Test agent tool endpoints',
+    'Verify the agent can execute its tools.',
+    45,
+    @parent_task_id,
+    'Medium');
 
-insert into brain_dumps (user_id, content)
+-- Sample Brain Dump notes
+insert into brain_dumps (user_id, title, content, category, tags, favorite)
 values (
-    1,
-    'Finish the database and connect the agent tools.'
-);
+    @demo_user_id,
+    'StudySync Project',
+    'Finish the database and connect the agent tools.',
+    'Study',
+    '["backend", "project"]',
+    true),
+	(@demo_user_id,
+    'Presentation Ideas',
+    'Prepare the agent demonstration and explain the system architecture.',
+    'Ideas',
+    '["presentation"]',
+    false);
 
-
+-- Sample agent log
 insert into agent_logs (user_id, tool_name, input, output)
 values (
-    1,
-    'create_micro_tasks',
+    @demo_user_id,
+    'CREATE_MICROTASK',
     '{"goal": "Finish StudySync backend"}',
-    '{"result": "Created 3 micro-tasks"}'
+    '{"result": "Created sample micro-tasks"}'
 );
 
+-- Sample agent conversation
+insert into agent_messages (user_id, role, content)
+values (
+    @demo_user_id,
+    'user',
+    'Help me finish my StudySync backend.'),
+	(
+    @demo_user_id,
+    'assistant',
+    'I can break your goal into smaller tasks and help schedule them.'
+	);
+
+-- Sample calendar event
 insert into calendar_events (user_id, task_id, title, start_time, end_time)
 values (
-    1,
-    1,
+    @demo_user_id,
+    @parent_task_id,
     'Review StudySync backend',
-    '2026-11-15 09:00:00',
-    '2026-11-15 10:00:00'
+    '2026-12-02 09:00:00',
+    '2026-12-02 10:00:00'
 );
 
 
