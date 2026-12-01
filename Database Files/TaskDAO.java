@@ -134,6 +134,28 @@ public class TaskDAO {
             return statement.executeUpdate() == 1;
         }
     }
+
+    // Update a microtask's status
+    public boolean updateMicrotaskStatus(
+            int microtaskId, int parentTaskId, int userId, String status)
+            throws SQLException {
+    
+        String sql = "UPDATE tasks SET status = ? "
+                + "WHERE task_id = ? "
+                + "AND parent_task_id = ? "
+                + "AND user_id = ?";
+    
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+    
+            statement.setString(1, status);
+            statement.setInt(2, microtaskId);
+            statement.setInt(3, parentTaskId);
+            statement.setInt(4, userId);
+    
+            return statement.executeUpdate() == 1;
+        }
+    }
     
     // Update only the fields provided in a PATCH request
     public boolean updateTaskFields(JsonObject updates, int taskId, int userId)
