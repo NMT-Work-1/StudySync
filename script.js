@@ -216,7 +216,7 @@ const CONFIG = {
 
     taskMutations: true,
 
-    microtaskAPI: false,
+    microtaskAPI: true,
 
     calendarAPI: true,
 
@@ -996,7 +996,23 @@ async function loadTasksFromDatabase() {
 
     renderDashboard();
 }
+function createTaskInDatabase(task) {
 
+    return requestAPI(
+        TASK_API,
+        "POST",
+
+        {
+            title: task.title,
+
+            due: task.due,
+
+            hours: task.hours,
+
+            priority: task.priority
+        }
+    );
+}
 function updateTaskInDatabase(id, changes) {
 
     return requestAPI(
