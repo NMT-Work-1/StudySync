@@ -9,6 +9,7 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.studysync.dao.AgentLogDAO;
 import com.studysync.dao.AgentMessageDAO;
+import com.studysync.dao.TaskDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -112,6 +113,7 @@ public class AgentServlet extends HttpServlet {
         "When finished, use: Final Answer: [message to the user]\n";
 
     private final AgentLogDAO agentLogDAO = new AgentLogDAO();
+    private final TaskDAO taskDAO = new TaskDAO();
     private final AgentMessageDAO agentMessageDAO = new AgentMessageDAO();
 
     // Retrieve conversation history (including any active pending approval card)
@@ -261,9 +263,9 @@ public class AgentServlet extends HttpServlet {
                   .append(".\nUser Request: ")
                   .append(userRequest)
                   .append("\n");
-
         System.out.println("========== STARTING REACT LOOP ==========");
-        runReActLoop(request, response, session, userId, apiKey, appUrl, transcript, 0);
+        runReActLoop(request, response, session, userId, apiKey, appUrl,
+            transcript, 0, new ArrayList<>());
     }
 
     // Handle POST /api/agent/approvals/{approvalId}
@@ -430,30 +432,54 @@ public class AgentServlet extends HttpServlet {
                           .append("\n");
             }
         } else {
-            // User rejected: do not book anything, log rejection, let Gemini respond cleanly
-            String rejectionLog = "{\"decision\":\"rejected\",\"status\":\"cancelled_by_user\"}";
-            logToolCall(userId, "SCHEDULE_EVENT", pending.actionInputJson, rejectionLog);
+            // User rejected: roll back any tasks created during this run and do not book events
+            JsonArray deletedIds = new JsonArray();
+            if (pending.createdParentTaskIds != null) {
+                for (Integer parentId : pending.createdParentTaskIds) {
+                    if (parentId != null && parentId > 0) {
+                        try {
+                            if (taskDAO.deleteTask(parentId, userId)) {
+                                deletedIds.add(parentId);
+                            }
+                        } catch (SQLException e) {
+                            e.printStackTrace();
+                        }
+                    }
+                }
+            }
+
+            JsonObject rejectionObj = new JsonObject();
+            rejectionObj.addProperty("decision", "rejected");
+            rejectionObj.addProperty("status", "cancelled_by_user");
+            rejectionObj.add("deletedParentTaskIds", deletedIds);
+            logToolCall(userId, "SCHEDULE_EVENT", pending.actionInputJson, rejectionObj.toString());
 
             transcript.append("Observation: ")
-                      .append(buildErrorJson(
-                              "User rejected this schedule proposal. Do not book it; ask if they want an alternative or conclude."
-                      ))
-                      .append("\n");
+                    .append(buildErrorJson(
+                            "User rejected this schedule proposal. Nothing was booked and any tasks created for this request were removed. Ask if they want a different plan or conclude."
+                    ))
+                    .append("\n");
         }
 
+        List<Integer> carriedTaskIds = "approve".equals(decision) && pending.createdParentTaskIds != null
+                ? new ArrayList<>(pending.createdParentTaskIds)
+                : new ArrayList<>();
+
         System.out.println("========== RESUMING REACT LOOP (Step " + (pending.currentStep + 2) + ") ==========");
-        runReActLoop(request, response, session, userId, apiKey, appUrl, transcript, pending.currentStep + 1);
+        runReActLoop(request, response, session, userId, apiKey, appUrl,
+                transcript, pending.currentStep + 1, carriedTaskIds);
     }
 
     // Shared ReAct execution loop used by both initial goals and resumed approvals
     private void runReActLoop(HttpServletRequest request,
-                              HttpServletResponse response,
-                              HttpSession session,
-                              int userId,
-                              String apiKey,
-                              String appUrl,
-                              StringBuilder transcript,
-                              int startStep) throws IOException {
+                           HttpServletResponse response,
+                           HttpSession session,
+                           int userId,
+                           String apiKey,
+                           String appUrl,
+                           StringBuilder transcript,
+                           int startStep,
+                           List<Integer> createdParentTaskIds) throws IOException {
 
         int currentStep = startStep;
 
@@ -555,10 +581,24 @@ public class AgentServlet extends HttpServlet {
                                       .append(result)
                                       .append("\n");
                         } else {
-                            transcript.append("Observation: ")
-                                      .append(result)
-                                      .append("\n");
-                        }
+                         try {
+                             JsonElement resEl = JsonParser.parseString(result);
+                             if (resEl != null && resEl.isJsonObject()) {
+                                 JsonObject resObj = resEl.getAsJsonObject();
+                                 if (resObj.has("parentTaskId") && resObj.get("parentTaskId").isJsonPrimitive()) {
+                                     int parentId = resObj.get("parentTaskId").getAsInt();
+                                     if (parentId > 0 && !createdParentTaskIds.contains(parentId)) {
+                                         createdParentTaskIds.add(parentId);
+                                     }
+                                 }
+                             }
+                         } catch (Exception ignored) {
+                         }
+
+                         transcript.append("Observation: ")
+                                   .append(result)
+                                   .append("\n");
+                     }
                     }
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -706,17 +746,18 @@ public class AgentServlet extends HttpServlet {
                         + "Would you like me to add these events to your calendar?";
 
                     PendingApproval pending = new PendingApproval(
-                            approvalId,
-                            userId,
-                            inputJson.toString(),
-                            transcript.toString(),
-                            currentStep,
-                            System.currentTimeMillis() + APPROVAL_TTL_MS,
-                            "Confirm Calendar Schedule",
-                            summaryContent,
-                            actionSummaries,
-                            Instant.now().toString()
-                    );
+                        approvalId,
+                        userId,
+                        inputJson.toString(),
+                        transcript.toString(),
+                        currentStep,
+                        System.currentTimeMillis() + APPROVAL_TTL_MS,
+                        "Confirm Calendar Schedule",
+                        summaryContent,
+                        actionSummaries,
+                        Instant.now().toString(),
+                        new ArrayList<>(createdParentTaskIds)
+);
 
                     session.setAttribute(PENDING_APPROVAL_ATTR, pending);
 
@@ -1189,11 +1230,12 @@ public class AgentServlet extends HttpServlet {
         final String content;
         final List<String> actions;
         final String createdAt;
+        final List<Integer> createdParentTaskIds;
 
         PendingApproval(String approvalId, int userId, String actionInputJson,
                         String transcript, int currentStep, long expiresAt,
                         String title, String content, List<String> actions,
-                        String createdAt) {
+                        String createdAt, List<Integer> createdParentTaskIds) {
             this.approvalId = approvalId;
             this.userId = userId;
             this.actionInputJson = actionInputJson;
@@ -1204,6 +1246,7 @@ public class AgentServlet extends HttpServlet {
             this.content = content;
             this.actions = actions;
             this.createdAt = createdAt;
+            this.createdParentTaskIds = createdParentTaskIds;
         }
     }
 
