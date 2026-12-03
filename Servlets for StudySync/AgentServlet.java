@@ -1192,10 +1192,16 @@ public class AgentServlet extends HttpServlet {
     // Load Gemini API key from environment variables
     private String loadApiKey() {
         String apiKey = System.getenv("GEMINI_API_KEY");
-    
-        return (apiKey == null || apiKey.isBlank())
-                ? null
-                : apiKey.trim();
+        if (apiKey != null && !apiKey.isBlank()) {
+            return apiKey.trim();
+        }
+        try {
+            Path keyPath = Paths.get(System.getProperty("user.home"), ".gemini_key");
+            String fileKey = Files.readString(keyPath, StandardCharsets.UTF_8).trim();
+            return fileKey.isEmpty() ? null : fileKey;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private String resolveAppUrl(HttpServletRequest request) {
