@@ -2,7 +2,7 @@
 
 StudySync is a web application built to help students break down study goals into smaller micro-tasks and fit them into their schedules. Users can enter study goals into the Agent chatbox, and the backend runs a ReAct (Reason-Act-Observe) agent loop with server-side validation, conflict replanning, and backend-enforced human approval before committing events to the calendar.
 
-The application runs on a Java Jakarta EE Servlet backend (**Apache Tomcat 11**), an HTML/CSS/JavaScript frontend (`index.html`, `style.css`, `script.js`), and a **MySQL** database (hosted on Clever Cloud or local MySQL) connected via JDBC.
+The application runs on a Java Jakarta EE Servlet backend (**Apache Tomcat 10.1**), an HTML/CSS/JavaScript frontend (`index.html`, `style.css`, `script.js`), and a TiDB Cloud database (MySQL-compatible) connected via JDBC.
 
 ## Database and Schema
 
@@ -24,7 +24,7 @@ Configure the following environment variables in Apache Tomcat's `bin/setenv.sh`
 * **`DB_USER`**: MySQL database username read by `DatabaseConnection.java`.
 * **`DB_PASSWORD`**: MySQL database password read by `DatabaseConnection.java`.
 * **`APP_URL`**: Base URL used by `AgentServlet` for internal tool servlet requests (e.g., `http://localhost:8080/StudySync`). If unset or blank, `AgentServlet` derives it dynamically from the incoming `HttpServletRequest`.
-* **`~/.gemini_key`**: Plaintext Gemini API key file located in the server user's home directory, read by `AgentServlet.java` via `Paths.get(System.getProperty("user.home"), ".gemini_key")`.
+* **`GEMINI_API_KEY`**: Gemini API key supplied through an environment variable. If the environment variable is not set, `AgentServlet.java` falls back to a plaintext `.gemini_key` file in the server user's home directory, read via `Paths.get(System.getProperty("user.home"), ".gemini_key")`.
 
 Example `bin/setenv.sh`:
 ```sh
@@ -39,17 +39,17 @@ Create the Gemini key file before starting Tomcat:
 echo -n "YOUR_GEMINI_API_KEY" > ~/.gemini_key
 ```
 
-Load the schema into MySQL (or run `Database Files/studysync_database.sql` in Clever Cloud phpMyAdmin):
+Load the schema into MySQL (or run `Database Files/studysync_database.sql` in TiDB Cloud database):
 ```bash
-mysql -u root -p < "Database Files/studysync_database.sql"
+mysql -h <host> -P <port> -u <username> -p < "Database Files/studysync_database.sql"
 ```
 
 ### 2. Building and Running
-The project uses Maven (`pom.xml`) targeting Java 11 with Jakarta Servlet API 6, `Gson`, `OkHttp`, `jBCrypt`, and `mysql-connector-j`, and deploys on **Apache Tomcat 11**:
+The project uses Maven (`pom.xml`) targeting Java 11 with Jakarta Servlet API 6, `Gson`, `OkHttp`, `jBCrypt`, and `mysql-connector-j`, and deploys on **Apache Tomcat 10.1**:
 ```bash
 mvn clean package
 ```
-Deploy the `.war` artifact from `/target` to Tomcat 11 or run directly from NetBeans after restarting Tomcat so `setenv.sh` is loaded.
+Deploy the `.war` artifact from `/target` to Tomcat 10.1 or run directly from NetBeans after restarting Tomcat so `setenv.sh` is loaded.
 
 ## API Endpoints & Agent Tools
 
