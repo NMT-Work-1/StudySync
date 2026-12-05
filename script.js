@@ -157,6 +157,10 @@ function eventTime(event) {
         : start || end || "Time not specified";
 }
 
+function eventTitle(event) {
+    return String(event.title || "").replace(/^Due:\s*/i, "");
+}
+
 function isCompleted(item) {
     if (!item) return false;
 
@@ -2662,7 +2666,7 @@ function scheduleItem(event) {
             <div class="schedule-detail">
 
                 <strong>
-                    ${esc(event.title)}
+                    ${esc(eventTitle(event))}
                 </strong>
 
                 <small>
@@ -3910,6 +3914,23 @@ function eventCategory(event) {
         : "other";
 }
 
+// Show tasks with a due date on the calendar
+function taskDueEvents() {
+
+    return state.tasks
+        .filter(task => task.due)
+        .map(task => ({
+            id: `due-${task.id}`,
+            taskId: task.id,
+            title: `Due: ${task.title}`,
+            date: task.due,
+            start: "",
+            end: "",
+            type: "Task",
+            description: `${task.priority} priority · ${task.hours}h estimated`
+        }));
+}
+
 function visibleCalendarEvents() {
 
     const type =
@@ -3918,7 +3939,7 @@ function visibleCalendarEvents() {
     const status =
         $("#eventStatus")?.value || "";
 
-    return (calendarEvents ?? state.events)
+    return [...(calendarEvents ?? state.events), ...taskDueEvents()]
 
         .filter(event => {
 
@@ -4105,11 +4126,11 @@ function renderCalendar() {
 
                                     data-event-date="${iso}"
 
-                                    title="${esc(event.title)}"
+                                    title="${esc(eventTitle(event))}"
                                 >
 
                                     <strong>
-                                        ${esc(event.title)}
+                                        ${esc(eventTitle(event))}
                                     </strong>
 
                                     <small>
@@ -4243,7 +4264,7 @@ function renderEventDetails(eventId = null) {
                     <div class="panel-head">
 
                         <h3 class="event-title">
-                            ${esc(event.title)}
+                            ${esc(eventTitle(event))}
                         </h3>
 
                         <span class="category-tag
